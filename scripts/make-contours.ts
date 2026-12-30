@@ -3,6 +3,7 @@
  *   node scripts/make-contours.ts
  * 地形是用几个导出山头加起伏编出来的，不是真实地图。每隔四条加粗一条，和地形图的画法一样。
  */
+import { tr } from './i18n.ts';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -45,4 +46,4 @@ for (let k = 1; k < LEVELS; k++) (k % 5 === 0 ? bold : thin).push(...lines(lo + 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#000"><path stroke-width=".9" stroke-opacity=".62" d="${thin.join('')}"/><path stroke-width="1.7" d="${bold.join('')}"/></svg>`;
 const file = path.resolve(import.meta.dirname, '../web/src/contours.svg');
 writeFileSync(file, svg);
-console.log(`${file}  ${(svg.length / 1024).toFixed(0)} KB，细线 ${thin.length} 条，粗线 ${bold.length} 条`);
+console.log(tr('{0}  {1} KB，细线 {2} 条，粗线 {3} 条', file, (svg.length / 1024).toFixed(0), thin.length, bold.length));

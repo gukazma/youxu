@@ -64,11 +64,11 @@ public class Main extends Activity {
                 Uri u = r.getUrl();
                 if (inside(u)) return false;
                 // 别的网站交给浏览器，不在这里打开。
-                if ("https".equals(u.getScheme()) || "http".equals(u.getScheme()) || "tel".equals(u.getScheme()) || "mailto".equals(u.getScheme())) try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { say("没有能打开它的应用"); }
+                if ("https".equals(u.getScheme()) || "http".equals(u.getScheme()) || "tel".equals(u.getScheme()) || "mailto".equals(u.getScheme())) try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { say(L.t("没有能打开它的应用", "No app can open this")); }
                 return true;
             }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                if (r.isForMainFrame()) v.loadDataWithBaseURL(SITE, "<meta name=viewport content='width=device-width'><body style='font:16px/1.8 sans-serif;text-align:center;padding:38vh 24px 0;background:#f5f5f6;color:#14161b'><b style='font-size:21px'>连不上有序</b><p>检查一下网络，再试一次。</p><a href='" + SITE + "' style='display:inline-block;padding:9px 24px;border-radius:10px;background:#16181e;color:#fff;text-decoration:none'>重新连接</a>", "text/html", "utf-8", null);
+                if (r.isForMainFrame()) v.loadDataWithBaseURL(SITE, "<meta name=viewport content='width=device-width'><body style='font:16px/1.8 sans-serif;text-align:center;padding:38vh 24px 0;background:#f5f5f6;color:#14161b'><b style='font-size:21px'>" + L.t("连不上有序", "Cannot reach Youxu") + "</b><p>" + L.t("检查一下网络，再试一次。", "Check your network and try again.") + "</p><a href='" + SITE + "' style='display:inline-block;padding:9px 24px;border-radius:10px;background:#16181e;color:#fff;text-decoration:none'>" + L.t("重新连接", "Reconnect") + "</a>", "text/html", "utf-8", null);
             }
             @Override public void onPageFinished(WebView v, String url) { CookieManager.getInstance().flush(); if (shared != null) hint(); }
         });
@@ -78,7 +78,7 @@ public class Main extends Activity {
                 if (shared != null) { done.onReceiveValue(shared); shared = null; picking = null; return true; }
                 picking = done;
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
-                try { startActivityForResult(Intent.createChooser(i, "选文件"), PICK); } catch (ActivityNotFoundException e) { picking = null; say("没有能选文件的应用"); return false; }
+                try { startActivityForResult(Intent.createChooser(i, L.t("选文件", "Choose files")), PICK); } catch (ActivityNotFoundException e) { picking = null; say(L.t("没有能选文件的应用", "No app can choose files")); return false; }
                 return true;
             }
             @Override public void onShowCustomView(View v, CustomViewCallback c) { full = v; fullDone = c; web.setVisibility(View.GONE); root.addView(v); }
@@ -92,7 +92,7 @@ public class Main extends Activity {
             // 附件要登录才能下，把登录状态带给系统的下载程序。
             String c = CookieManager.getInstance().getCookie(url);
             if (c != null) r.addRequestHeader("Cookie", c);
-            try { getSystemService(DownloadManager.class).enqueue(r); say("开始下载，存到“下载”文件夹"); } catch (RuntimeException e) { say("下载不了：" + e.getMessage()); }
+            try { getSystemService(DownloadManager.class).enqueue(r); say(L.t("开始下载，存到“下载”文件夹", "Downloading to the Downloads folder")); } catch (RuntimeException e) { say(L.t("下载不了：", "Cannot download: ") + e.getMessage()); }
         });
 
         if (state != null) web.restoreState(state); else if (!take(getIntent())) web.loadUrl(SITE + link(getIntent()));
@@ -111,7 +111,7 @@ public class Main extends Activity {
         return n.length() > 120 ? n.substring(n.length() - 120) : n;
     }
     private void say(String t) { Toast.makeText(this, t, Toast.LENGTH_LONG).show(); }
-    private void hint() { say("点“选择文件”，刚才分享的 " + shared.length + " 个文件会自动放进来"); }
+    private void hint() { say(L.t("点“选择文件”，刚才分享的 ", "Tap “Choose files”: the ") + shared.length + L.t(" 个文件会自动放进来", " shared files are added automatically")); }
 
     /** 别的应用分享来的文件：打开存档页，点“选择文件”时直接给它。 */
     private boolean take(Intent i) {

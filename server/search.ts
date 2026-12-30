@@ -1,4 +1,5 @@
 /** 进程内全文检索：中文按相邻两字切分，BM25 排序。启动时从数据库重建，写入后增量更新。 */
+import { tr } from '../shared/i18n.ts';
 import { all, get } from './db.ts';
 import { sees } from './scope.ts';
 import { can, parseList, type Actor } from './util.ts';
@@ -9,7 +10,7 @@ const entries = new Map<string, Entry>();
 const postings = new Map<string, Set<string>>();
 let totalLen = 0;
 
-const STOP = new Set(['我们', '你们', '他们', '一个', '这个', '那个', '需要', '可以', '进行', '以及', '如果', '因为', '所以', '但是', '就是', '没有', '什么', '怎么', '哪些', '现在', '之前', '以前', '有没', '是否', '请问', '一下', '客户', 'the', 'and', 'for', 'with', 'that', 'this']);
+const STOP = new Set(['我们', '你们', '他们', '一个', '这个', '那个', '需要', '可以', '进行', '以及', '如果', '因为', '所以', '但是', '就是', '没有', '什么', '怎么', '哪些', '现在', '之前', '以前', '有没', '是否', '请问', '一下', '客户', 'we', 'you', 'they', 'our', 'your', 'is', 'are', 'was', 'were', 'be', 'do', 'did', 'does', 'have', 'has', 'had', 'can', 'of', 'to', 'in', 'on', 'at', 'it', 'an', 'or', 'if', 'what', 'where', 'who', 'how', 'when', 'which', 'the', 'and', 'for', 'with', 'that', 'this']);
 export function tokenize(text: string): string[] {
   const out: string[] = [];
   for (const m of text.toLowerCase().matchAll(/[a-z0-9]+(?:[._\-+#/][a-z0-9]+)*[+#]*|[\u3400-\u9fff]+/g)) {
@@ -28,7 +29,7 @@ const LOADERS: Record<Kind, string> = {
   // 正文只进索引，不进 body：摘要和“问 AI”都只拿得到备注和文件名。
   archive: `SELECT a.id, a.title, a.note || ' ' || coalesce((SELECT group_concat(f.name, ' ') FROM files f WHERE f.entity='archive' AND f.entity_id=a.id AND f.hidden=0), '') AS body, a.tags || ' ' || coalesce(c.name,'') || ' ' || coalesce(a.doc_date,'') || ' ' || coalesce((SELECT group_concat(t.text, ' ') FROM archive_texts t JOIN files f ON f.id=t.file_id AND f.hidden=0 WHERE t.archive_id=a.id), '') AS extra, a.owner_id AS owner, a.hidden FROM archives a LEFT JOIN customers c ON c.id=a.customer_id`,
   // 技术备注不进索引，免得没有权限的人从搜索摘要里看到。
-  lesson: `SELECT id, title, '现象：' || symptom || ' 办法：' || fix || ' 原因：' || cause AS body, signals || ' ' || fixed_version AS extra, owner_id AS owner, (hidden OR status<>'ready') AS hidden FROM lessons`,
+  lesson: tr('SELECT id, title, \'现象：\' || symptom || \' 办法：\' || fix || \' 原因：\' || cause AS body, signals || \' \' || fixed_version AS extra, owner_id AS owner, (hidden OR status<>\'ready\') AS hidden FROM lessons'),
   doc: `SELECT id, title, body, tags AS extra, author_id AS owner, hidden FROM docs`,
   asset: `SELECT id, name AS title, description || ' ' || build_notes AS body, location || ' ' || version_ref || ' ' || tags AS extra, owner_id AS owner, hidden FROM assets`,
   project: `SELECT p.id, p.name AS title, p.summary AS body, coalesce(c.name,'') AS extra, p.lead_id AS owner, 0 AS hidden FROM projects p LEFT JOIN customers c ON c.id=p.customer_id`,
@@ -118,7 +119,7 @@ const projectOf = (a: Actor, table: 'docs' | 'tasks', id: number): string => { c
 function metaOf(a: Actor, kind: Kind, id: number): string {
   if (kind === 'explore') return get<{ m: string }>(`SELECT u.name m FROM explorations e JOIN users u ON u.id=e.owner_id WHERE e.id=?`, id)?.m ?? '';
   if (kind === 'archive') return get<{ m: string }>(`SELECT coalesce(c.name,'') m FROM archives a LEFT JOIN customers c ON c.id=a.customer_id WHERE a.id=?`, id)?.m ?? '';
-  if (kind === 'lesson') { const n = get<{ n: number }>('SELECT count(*) n FROM lesson_uses WHERE lesson_id=? AND ok=1', id)!.n; return n ? `帮上 ${n} 次` : ''; }
+  if (kind === 'lesson') { const n = get<{ n: number }>('SELECT count(*) n FROM lesson_uses WHERE lesson_id=? AND ok=1', id)!.n; return n ? tr('帮上 {0} 次', n) : ''; }
   if (kind === 'doc') return projectOf(a, 'docs', id);
   if (kind === 'asset') return get<{ m: string }>(`SELECT a.location m FROM assets a WHERE a.id=?`, id)?.m ?? '';
   if (kind === 'project') return get<{ m: string }>(`SELECT coalesce(c.name,'') m FROM projects p LEFT JOIN customers c ON c.id=p.customer_id WHERE p.id=?`, id)?.m ?? '';

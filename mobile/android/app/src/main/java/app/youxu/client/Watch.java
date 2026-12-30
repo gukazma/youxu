@@ -31,7 +31,7 @@ public class Watch extends JobService {
     static final String CHANNEL = "news";
 
     static void plan(Context c) {
-        c.getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL, "消息和通知", NotificationManager.IMPORTANCE_HIGH));
+        c.getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL, L.t("消息和通知", "Messages and notifications"), NotificationManager.IMPORTANCE_HIGH));
         JobScheduler s = c.getSystemService(JobScheduler.class);
         if (s.getPendingJob(1) == null) s.schedule(new JobInfo.Builder(1, new ComponentName(c, Watch.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(15 * 60_000).setPersisted(true).build());
     }
@@ -58,7 +58,7 @@ public class Watch extends JobService {
             if (at.equals(m.getString(key, ""))) continue;
             e.putString(key, at);
             boolean group = "group".equals(c.getString("kind"));
-            tell(c.getInt("id"), c.getString("name"), (group && !last.isNull("who") ? last.getString("who") + "：" : "") + last.getString("text") + (c.getInt("unread") > 1 ? "（" + c.getInt("unread") + " 条未读）" : ""), "/chat/" + c.getInt("id"));
+            tell(c.getInt("id"), c.getString("name"), (group && !last.isNull("who") ? last.getString("who") + L.t("：", ": ") : "") + last.getString("text") + (c.getInt("unread") > 1 ? L.t("（", " (") + c.getInt("unread") + L.t(" 条未读）", " unread)") : ""), "/chat/" + c.getInt("id"));
         }
         JSONArray items = new JSONObject(get("/api/notices", cookie)).getJSONArray("items");
         int top = m.getInt("notice", -1), max = top;
@@ -67,7 +67,7 @@ public class Watch extends JobService {
             int id = n.getInt("id");
             max = Math.max(max, id);
             // 第一次只记下看到哪里，不把旧通知全弹一遍。
-            if (top >= 0 && id > top && n.isNull("read_at")) tell(1_000_000 + id, "有序", n.getString("title"), n.optString("link", "/"));
+            if (top >= 0 && id > top && n.isNull("read_at")) tell(1_000_000 + id, L.t("有序", "Youxu"), n.getString("title"), n.optString("link", "/"));
         }
         e.putInt("notice", Math.max(max, 0)).apply();
     }

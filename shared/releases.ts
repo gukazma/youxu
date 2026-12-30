@@ -1,4 +1,5 @@
 /** 软件版本：网页和服务端共用的类型、说法和查询规则。 */
+import { tr, UI } from './i18n.ts';
 export type Brand = 'clearsky' | 'nimbus';
 export type Tier = 'stable' | 'beta' | 'alpha';
 export type Lang = 'zh' | 'en';
@@ -11,7 +12,7 @@ export interface Product { family: string; name: string; releases: Rel[] }
 export interface ReleaseView { brand: Brand; lang: Lang; synced_at: string | null; error: string; public: boolean; products: Product[] }
 
 export const BRANDS: Record<Brand, { path: string; label: string; lang: Lang; title: string; launcher: string }> = {
-  clearsky: { path: 'clearsky', label: '晴空', lang: 'zh', title: '晴空软件 版本与更新', launcher: '晴空启动器' },
+  clearsky: { path: 'clearsky', label: tr('晴空'), lang: UI, title: tr('晴空软件 版本与更新'), launcher: tr('晴空启动器') },
   nimbus: { path: 'nimbus', label: 'Nimbus', lang: 'en', title: 'Nimbus Release Notes', launcher: 'Nimbus Hub' },
 };
 export const brandOfPath = (p: string): Brand | null => (Object.keys(BRANDS) as Brand[]).find((b) => BRANDS[b].path === p) ?? null;
@@ -79,13 +80,13 @@ function judge(product: Product, hit: Rel): Verdict {
   return { state: missed.length ? 'old' : withdrawn(all, hit) ? 'withdrawn' : 'latest', product, hit, latest, missed, beta };
 }
 
-export const label = (r: Pick<Rel, 'codename' | 'semver' | 'build'>, lang: Lang): string => (r.codename && r.semver ? (lang === 'zh' ? `${r.codename}（${r.semver}）` : `${r.codename} (${r.semver})`) : r.codename || r.semver || r.build);
+export const label = (r: Pick<Rel, 'codename' | 'semver' | 'build'>, lang: Lang): string => (r.codename && r.semver ? (lang === 'zh' ? tr('{0}（{1}）', r.codename, r.semver) : `${r.codename} (${r.semver})`) : r.codename || r.semver || r.build);
 /** 全角括号后面不用再空一格。 */
-export const tidy = (text: string): string => text.replaceAll('） ', '）');
+export const tidy = (text: string): string => text.replaceAll('） ', tr('）'));
 /** 发给客户或发到群里的一段话。微信里不认排版标记，只用纯文字。 */
 export function message(names: string[], r: Rel, lang: Lang, o: { link?: string; launcher: string; max?: number }): string {
-  const zh = lang === 'zh', head = zh ? tidy(`${names.join('、')} ${TIERS[r.tier].zh} ${label(r, lang)} 已发布`) : `${names.join(', ')} ${TIERS[r.tier].en} ${label(r, lang)} is now available`;
-  const tail = [o.link && (zh ? `完整说明：${o.link}` : `Full release notes: ${o.link}`), zh ? `在${o.launcher}里可以直接更新。` : `Update from ${o.launcher}.`].filter(Boolean).join('\n');
+  const zh = lang === 'zh', head = zh ? tidy(tr('{0} {1} {2} 已发布', names.join(tr('、')), TIERS[r.tier].zh, label(r, lang))) : `${names.join(', ')} ${TIERS[r.tier].en} ${label(r, lang)} is now available`;
+  const tail = [o.link && (zh ? tr('完整说明：{0}', o.link) : `Full release notes: ${o.link}`), zh ? tr('在{0}里可以直接更新。', o.launcher) : `Update from ${o.launcher}.`].filter(Boolean).join('\n');
   const size = (s: string) => new TextEncoder().encode(s).length, max = o.max ?? Infinity;
   const lines: string[] = [];
   let left = r.changes.length;
@@ -93,7 +94,7 @@ export function message(names: string[], r: Rel, lang: Lang, o: { link?: string;
     lines.push('', CHANGE_TYPES[type][lang]);
     for (const c of list) {
       const next = `· ${c}`;
-      if (size([head, r.date, ...lines, next, '', tail].join('\n')) + 60 > max) { if (lines.at(-1) === CHANGE_TYPES[type][lang]) lines.splice(-2); lines.push('', zh ? `还有 ${left} 条` : `${left} more`); break outer; }
+      if (size([head, r.date, ...lines, next, '', tail].join('\n')) + 60 > max) { if (lines.at(-1) === CHANGE_TYPES[type][lang]) lines.splice(-2); lines.push('', zh ? tr('还有 {0} 条', left) : `${left} more`); break outer; }
       lines.push(next); left--;
     }
   }

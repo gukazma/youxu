@@ -1,3 +1,4 @@
+import { tr, UI } from '../shared/i18n.ts';
 import cookie from '@fastify/cookie';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
@@ -42,9 +43,9 @@ const parse = <T>(schema: z.ZodType<T>, body: unknown): T => {
   const r = schema.safeParse(body);
   if (r.success) return r.data;
   const i = r.error.issues[0];
-  return fail(400, `提交的内容有误：${i.path.join('.') || '内容'} ${i.message}`);
+  return fail(400, tr('提交的内容有误：{0} {1}', i.path.join('.') || tr('内容'), i.message));
 };
-const pid = (req: FastifyRequest): number => { const n = Number((req.params as any).id); return Number.isInteger(n) && n > 0 ? n : fail(404, '没有找到。'); };
+const pid = (req: FastifyRequest): number => { const n = Number((req.params as any).id); return Number.isInteger(n) && n > 0 ? n : fail(404, tr('没有找到。')); };
 
 export async function buildApp() {
   // 前面有反向代理时才打开：真实 IP 用来限制试密码，协议用来决定登录 Cookie 要不要只走 HTTPS。只信内网来的转发头。
@@ -54,10 +55,10 @@ export async function buildApp() {
 
   app.setErrorHandler((e: any, _req, reply) => {
     if (e instanceof AppError) return reply.code(e.status).send({ error: e.message });
-    if (e.code === 'FST_REQ_FILE_TOO_LARGE') return reply.code(413).send({ error: '文件太大了。大文件请放到共享盘，再把路径登记到“源码与交付物”。' });
-    if (e.statusCode && e.statusCode < 500) return reply.code(e.statusCode).send({ error: '请求有误。' });
+    if (e.code === 'FST_REQ_FILE_TOO_LARGE') return reply.code(413).send({ error: tr('文件太大了。大文件请放到共享盘，再把路径登记到“源码与交付物”。') });
+    if (e.statusCode && e.statusCode < 500) return reply.code(e.statusCode).send({ error: tr('请求有误。') });
     console.error(e);
-    return reply.code(500).send({ error: '系统出错了，请稍后再试。' });
+    return reply.code(500).send({ error: tr('系统出错了，请稍后再试。') });
   });
   app.addHook('onSend', async (_req, reply) => {
     reply.header('x-content-type-options', 'nosniff').header('x-frame-options', 'DENY').header('referrer-policy', 'same-origin');
@@ -66,13 +67,13 @@ export async function buildApp() {
   app.addHook('onRequest', async (req) => {
     if (req.method === 'GET' || !req.url.startsWith('/api/')) return;
     const origin = req.headers.origin;
-    if (origin && new URL(origin).host !== req.headers.host) fail(403, '来源不对，请求被拒绝。');
+    if (origin && new URL(origin).host !== req.headers.host) fail(403, tr('来源不对，请求被拒绝。'));
   });
 
   // 更新或停止时先断开长连接，不然进程要等很久才退得掉。
   const streams = new Set<import('node:http').ServerResponse>();
   app.addHook('preClose', async () => { for (const s of streams) s.end(); });
-  const actor = (req: FastifyRequest): Actor => auth.actorOf(auth.sessionUser(req.cookies[COOKIE]) ?? fail(401, '请先登录。'));
+  const actor = (req: FastifyRequest): Actor => auth.actorOf(auth.sessionUser(req.cookies[COOKIE]) ?? fail(401, tr('请先登录。')));
   const setCookie = (req: FastifyRequest, reply: FastifyReply, token: string) => reply.setCookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', path: '/', secure: req.protocol === 'https', maxAge: auth.SESSION_DAYS * 86400 });
   type H = (a: Actor, req: FastifyRequest, reply: FastifyReply) => unknown;
   const route = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, h: H) => app.route({ method, url: `/api${url}`, handler: async (req, reply) => { const r = await h(actor(req), req, reply); return reply.sent ? reply : (r ?? { ok: true }); } });
@@ -114,7 +115,7 @@ export async function buildApp() {
   /* ---------- 工作台 ---------- */
   route('GET', '/home', (a) => home(a));
   route('GET', '/stats', (a) => {
-    need(a, 'report.view', '查看团队统计');
+    need(a, 'report.view', tr('查看团队统计'));
     const weeks = Array.from({ length: 8 }, (_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - (7 - i) * 7); const e = new Date(d); e.setDate(e.getDate() + 7); return { from: d.toISOString(), to: e.toISOString(), label: ymd(d).slice(5).replace('-', '/') }; });
     const n = (sql: string, ...p: any[]) => get<{ n: number }>(sql, ...p)!.n;
     return {
@@ -135,7 +136,7 @@ export async function buildApp() {
   route('POST', '/requests/:id/confirm', (a, req) => { const b = parse(z.object({ ok: z.boolean(), note: str(5000) }), req.body); reqs.confirmRequest(a, pid(req), b.ok, b.note); });
   route('GET', '/requests/:id/similar', (a, req) => { const r = reqs.requestDetail(a, pid(req)); return search(a, `${r.title} ${r.detail || r.raw}`, { limit: 6, cut: 0.45, exclude: `request:${r.id}` }); });
   route('POST', '/similar', (a, req) => search(a, parse(z.object({ text }), req.body).text, { limit: 6, cut: 0.45 }));
-  route('GET', '/capacity', (a) => { need(a, 'request.triage', '评审需求'); return reqs.capacity(); });
+  route('GET', '/capacity', (a) => { need(a, 'request.triage', tr('评审需求')); return reqs.capacity(); });
   // 客户名单也只给看得到的那些，免得从输入提示里看到别人的客户。
   route('GET', '/customers', (a) => all<{ name: string }>(scope.seesAll(a) ? 'SELECT name FROM customers ORDER BY name' : `SELECT c.name FROM customers c WHERE c.id IN (SELECT r.customer_id FROM requests r WHERE ${scope.requestScope(a)}) OR c.id IN (SELECT p.customer_id FROM projects p WHERE ${scope.projectScope(a)}) OR c.id IN (SELECT x.customer_id FROM archives x WHERE x.owner_id=${Number(a.id)}) ORDER BY c.name`).map((c) => c.name));
 
@@ -155,7 +156,7 @@ export async function buildApp() {
   route('POST', '/tasks/:id/block', (a, req) => tasks.blockTask(a, pid(req), parse(z.object({ reason: str(2000) }), req.body).reason));
   route('POST', '/tasks/:id/unblock', (a, req) => tasks.unblockTask(a, pid(req)));
   route('POST', '/tasks/:id/submit', (a, req) => { const { note } = parse(z.object({ note: text }), req.body); tasks.submitTask(a, pid(req), note); claimDrafts(a, 'task', pid(req), note); });
-  route('POST', '/tasks/:id/review', (a, req) => { const b = parse(z.object({ ok: z.boolean(), note: str(5000) }), req.body); tasks.reviewTask(a, pid(req), b.ok, b.note); if (b.ok) void lessons.harvest(pid(req)).catch((e) => console.error('整理经验失败', e.message)); });
+  route('POST', '/tasks/:id/review', (a, req) => { const b = parse(z.object({ ok: z.boolean(), note: str(5000) }), req.body); tasks.reviewTask(a, pid(req), b.ok, b.note); if (b.ok) void lessons.harvest(pid(req)).catch((e) => console.error(tr('整理经验失败'), e.message)); });
   route('POST', '/tasks/:id/cancel', (a, req) => tasks.cancelTask(a, pid(req), parse(z.object({ reason: str(2000) }), req.body).reason));
   route('POST', '/tasks/:id/move', (a, req) => { const b = parse(z.object({ assignee_id: nid, index: z.number().int().min(0) }), req.body); tasks.moveTask(a, pid(req), b.assignee_id, b.index); });
   const mode = z.enum(['after', 'now']);
@@ -174,16 +175,16 @@ export async function buildApp() {
   const tags = z.array(str(30)).max(20).optional();
   const docShape = { title: str(), category: str(20).optional(), body: z.string().max(2_000_000).optional(), tags, project_id: nid.optional(), task_id: nid.optional() };
   const isTrash = (req: FastifyRequest) => (req.query as any).trash === '1';
-  route('GET', '/docs', (a, req) => { if (isTrash(req)) need(a, 'admin', '管理后台'); return kb.listDocs(a, undefined, isTrash(req)); });
+  route('GET', '/docs', (a, req) => { if (isTrash(req)) need(a, 'admin', tr('管理后台')); return kb.listDocs(a, undefined, isTrash(req)); });
   route('POST', '/docs', (a, req) => { const b = parse(z.object(docShape), req.body), did = kb.saveDoc(a, null, b); claimDrafts(a, 'doc', did, b.body); return { id: did }; });
   route('GET', '/docs/:id', (a, req) => ({ ...kb.docDetail(a, pid(req)), files: filesOf('doc', pid(req)) }));
   route('GET', '/docs/:id/versions/:v', (a, req) => kb.docVersion(a, pid(req), Number((req.params as any).v)));
   route('PATCH', '/docs/:id', (a, req) => { const b = parse(z.object({ ...docShape, base_version: z.number().int() }).partial(), req.body); kb.saveDoc(a, pid(req), b); claimDrafts(a, 'doc', pid(req), b.body); });
   const assetShape = { name: str(), kind: str(20).optional(), location: str(1000), version_ref: str().optional(), build_notes: text.optional(), description: text.optional(), tags, project_id: nid.optional(), owner_id: nid.optional() };
-  route('GET', '/assets', (a, req) => { if (isTrash(req)) need(a, 'admin', '管理后台'); return kb.listAssets(a, undefined, isTrash(req)); });
+  route('GET', '/assets', (a, req) => { if (isTrash(req)) need(a, 'admin', tr('管理后台')); return kb.listAssets(a, undefined, isTrash(req)); });
   route('POST', '/assets', async (a, req) => { const aid = kb.saveAsset(a, null, parse(z.object(assetShape), req.body)); return { id: aid, check: await kb.checkAsset(aid) }; });
   route('PATCH', '/assets/:id', async (a, req) => { kb.saveAsset(a, pid(req), parse(z.object(assetShape).partial(), req.body)); return { check: await kb.checkAsset(pid(req)) }; });
-  route('POST', '/assets/:id/check', (a, req) => { need(a, 'asset.view', '查看源码与交付物'); return kb.checkAsset(pid(req)); });
+  route('POST', '/assets/:id/check', (a, req) => { need(a, 'asset.view', tr('查看源码与交付物')); return kb.checkAsset(pid(req)); });
   for (const [url, kind] of [['docs', 'doc'], ['assets', 'asset']] as const) {
     route('DELETE', `/${url}/:id`, (a, req) => kb.hideItem(a, kind, pid(req), true));
     route('POST', `/${url}/:id/restore`, (a, req) => kb.hideItem(a, kind, pid(req), false));
@@ -196,7 +197,7 @@ export async function buildApp() {
   route('GET', '/explore', (a) => explore.list(a));
   route('POST', '/explore', (a, req) => ({ id: explore.create(a, parse(z.object(dirShape), req.body)) }));
   route('GET', '/explore/feed', (a, req) => explore.feed(a, parse(z.object({ kind: oneOf(explore.KINDS).optional(), before: z.coerce.number().int().positive().optional(), limit: z.coerce.number().int().min(1).max(50).optional() }), req.query)));
-  route('GET', '/explore/trash', (a) => { need(a, 'admin', '管理后台'); return explore.trash(); });
+  route('GET', '/explore/trash', (a) => { need(a, 'admin', tr('管理后台')); return explore.trash(); });
   route('GET', '/explore/:id', (a, req) => explore.detail(a, pid(req)));
   route('PATCH', '/explore/:id', (a, req) => explore.patch(a, pid(req), parse(z.object(dirShape).partial(), req.body)));
   route('DELETE', '/explore/:id', (a, req) => explore.hide(a, pid(req), true));
@@ -217,7 +218,7 @@ export async function buildApp() {
   route('POST', '/comments', (a, req) => { const b = parse(z.object({ entity: z.enum(['request', 'task']), entity_id: id, body: text }), req.body); comment(a, b.entity, b.entity_id, b.body); });
   route('POST', '/files', async (a, req) => {
     const q = parse(z.object({ entity: ent, id: z.coerce.number().int().positive().optional() }), req.query);
-    const eid = q.entity === 'draft' ? a.id : q.id ?? fail(400, '不知道要传到哪里。');
+    const eid = q.entity === 'draft' ? a.id : q.id ?? fail(400, tr('不知道要传到哪里。'));
     assertVisible(a, q.entity, eid, true);
     const got = await media.upload(a, req, q.entity, eid);
     if (q.entity === 'archive') { update('archives', eid, { updated_at: now() }); void archives.readTexts(eid); }
@@ -225,19 +226,19 @@ export async function buildApp() {
   });
   const canSee = (a: Actor, req: FastifyRequest) => visibleFile(a, pid(req));
   // 谁下载过档案要留记录。
-  route('GET', '/files/:id', (a, req, reply) => { const f = canSee(a, req); if (f.entity === 'archive') logEvent(a, 'archive', f.entity_id, 'download', `下载了 ${f.name}`); return media.download(reply, f); });
+  route('GET', '/files/:id', (a, req, reply) => { const f = canSee(a, req); if (f.entity === 'archive') logEvent(a, 'archive', f.entity_id, 'download', tr('下载了 {0}', f.name)); return media.download(reply, f); });
   route('GET', '/files/:id/view', (a, req, reply) => media.view(req, reply, canSee(a, req), false));
   route('GET', '/files/:id/thumb', (a, req, reply) => media.view(req, reply, canSee(a, req), true));
-  route('PATCH', '/files/:id', (a, req) => { const f = canSee(a, req); assertVisible(a, f.entity, f.entity_id, true); if (f.uploader_id !== a.id && !can(a, 'project.manage')) fail(403, '只有上传的人或项目管理者能改说明。'); update('files', f.id, { caption: parse(z.object({ caption: str(200) }), req.body).caption.trim() }); });
+  route('PATCH', '/files/:id', (a, req) => { const f = canSee(a, req); assertVisible(a, f.entity, f.entity_id, true); if (f.uploader_id !== a.id && !can(a, 'project.manage')) fail(403, tr('只有上传的人或项目管理者能改说明。')); update('files', f.id, { caption: parse(z.object({ caption: str(200) }), req.body).caption.trim() }); });
   route('DELETE', '/files/:id', (a, req) => { const f = canSee(a, req); media.hideFile(a, f, true); if (f.entity === 'archive') indexEntity('archive', f.entity_id); });
-  route('POST', '/files/:id/restore', (a, req) => { const f = media.fileRow(pid(req)); if (f.entity === 'chat') fail(404, '没有这个文件。'); media.hideFile(a, f, false); if (f.entity === 'archive') indexEntity('archive', f.entity_id); });
-  route('GET', '/files', (a) => { need(a, 'admin', '管理后台'); return all('SELECT id, name, entity, created_at FROM files WHERE hidden=1 AND entity<>\'chat\' ORDER BY id DESC'); });
+  route('POST', '/files/:id/restore', (a, req) => { const f = media.fileRow(pid(req)); if (f.entity === 'chat') fail(404, tr('没有这个文件。')); media.hideFile(a, f, false); if (f.entity === 'archive') indexEntity('archive', f.entity_id); });
+  route('GET', '/files', (a) => { need(a, 'admin', tr('管理后台')); return all('SELECT id, name, entity, created_at FROM files WHERE hidden=1 AND entity<>\'chat\' ORDER BY id DESC'); });
   route('GET', '/notices', (a) => ({ unread: get<{ n: number }>('SELECT count(*) n FROM notices WHERE user_id=? AND read_at IS NULL', a.id)!.n, items: all('SELECT id, title, link, read_at, created_at FROM notices WHERE user_id=? ORDER BY id DESC LIMIT 50', a.id) }));
   route('POST', '/notices/read', (a, req) => { const b = parse(z.object({ id: id.optional() }), req.body); run('UPDATE notices SET read_at=? WHERE user_id=? AND read_at IS NULL AND (? IS NULL OR id=?)', now(), a.id, b.id, b.id); });
 
   /* ---------- 公司文档归档 ---------- */
   const archiveShape = z.object(archives.ArchiveShape).partial();
-  route('GET', '/archives', (a, req) => { if (isTrash(req)) need(a, 'admin', '管理后台'); return archives.list(a, isTrash(req)); });
+  route('GET', '/archives', (a, req) => { if (isTrash(req)) need(a, 'admin', tr('管理后台')); return archives.list(a, isTrash(req)); });
   route('GET', '/archives/:id', (a, req) => { const x = archives.detail(a, pid(req)); return { ...x, same: x.mine ? archives.same(a, x.id) : [], events: x.mine ? eventsOf('archive', x.id) : [] }; });
   route('POST', '/archives', (a, req) => { const { file_ids, ...b } = parse(archiveShape.extend({ file_ids: z.array(id).min(1).max(100) }), req.body); return { id: archives.save(a, null, b, file_ids) }; });
   route('PATCH', '/archives/:id', (a, req) => { archives.save(a, pid(req), parse(archiveShape, req.body)); });
@@ -269,7 +270,7 @@ export async function buildApp() {
 
   /* ---------- 经验库、反馈助手、客户端 ---------- */
   const lessonShape = z.object(lessons.LessonShape).partial();
-  route('GET', '/lessons', (a, req) => { if (isTrash(req)) need(a, 'admin', '管理后台'); return lessons.list(a, isTrash(req)); });
+  route('GET', '/lessons', (a, req) => { if (isTrash(req)) need(a, 'admin', tr('管理后台')); return lessons.list(a, isTrash(req)); });
   route('GET', '/lessons/:id', (a, req) => lessons.detail(a, pid(req)));
   route('POST', '/lessons', (a, req) => ({ id: lessons.save(a, null, parse(lessonShape, req.body)) }));
   route('PATCH', '/lessons/:id', (a, req) => { const { ready, ...b } = parse(lessonShape.extend({ ready: z.boolean().optional() }), req.body); lessons.save(a, pid(req), b, { ready }); });
@@ -285,13 +286,13 @@ export async function buildApp() {
   route('POST', '/lan/devices', (a, req) => {
     const b = parse(z.object({ id: z.string().regex(/^[0-9a-f-]{36}$/), pub: z.string().regex(/^[A-Za-z0-9+/=]{40,100}$/) }), req.body), old = get<{ user_id: number; pub: string }>('SELECT * FROM lan_devices WHERE id=?', b.id);
     // 同一个编号换了公钥，多半是有人想顶替，不让。
-    if (old && old.pub !== b.pub) fail(409, '这台电脑的编号已经被用了。');
+    if (old && old.pub !== b.pub) fail(409, tr('这台电脑的编号已经被用了。'));
     if (!old && get<{ n: number }>('SELECT count(*) n FROM lan_devices WHERE user_id=?', a.id)!.n >= 20) run('DELETE FROM lan_devices WHERE id=(SELECT id FROM lan_devices WHERE user_id=? ORDER BY seen_at LIMIT 1)', a.id);
     run('INSERT INTO lan_devices (id, user_id, pub, seen_at) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id, seen_at=excluded.seen_at', b.id, a.id, b.pub, now());
   });
   route('GET', '/client', () => ({ ...(client.current() ?? { version: null }), android: client.android() }));
   app.get('/download/:file', async (req, reply) => {
-    if (!auth.sessionUser(req.cookies[COOKIE])) fail(401, '请先登录。');
+    if (!auth.sessionUser(req.cookies[COOKIE])) fail(401, tr('请先登录。'));
     const f = String((req.params as any).file);
     return f === 'latest.yml' ? reply.type('text/yaml; charset=utf-8').header('cache-control', 'no-cache').send(await client.feed()) : client.send(reply, f);
   });
@@ -303,7 +304,7 @@ export async function buildApp() {
   // 给客户看的，不用登录。没公开时只有登录了的同事能先看样子；内测版的说明在这里永远不给。
   app.get('/api/public/releases/:path', async (req, reply) => {
     const b = brandOfPath((req.params as any).path);
-    if (!b || !(releases.isPublic(b) || auth.sessionUser(req.cookies[COOKIE]))) return reply.code(404).send({ error: b === 'nimbus' ? 'This page is not available yet.' : '这个页面还没有开放。' });
+    if (!b || !(releases.isPublic(b) || auth.sessionUser(req.cookies[COOKIE]))) return reply.code(404).send({ error: b === 'nimbus' ? 'This page is not available yet.' : tr('这个页面还没有开放。') });
     const { error: _error, ...v } = releases.view(b);
     return reply.header('cache-control', 'no-cache').send(v);
   });
@@ -320,14 +321,14 @@ export async function buildApp() {
     res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', 'x-accel-buffering': 'no' });
     res.on('close', () => ctl.abort());
     const send = (o: object) => { if (!res.writableEnded && !res.destroyed) res.write(`data: ${JSON.stringify(o)}\n\n`); };
-    try { await fn(send, ctl.signal); send({ done: true }); } catch (e) { if (!(e instanceof AppError)) console.error(e); send({ error: e instanceof AppError ? e.message : '系统出错了，请稍后再试。' }); }
+    try { await fn(send, ctl.signal); send({ done: true }); } catch (e) { if (!(e instanceof AppError)) console.error(e); send({ error: e instanceof AppError ? e.message : tr('系统出错了，请稍后再试。') }); }
     res.end();
   };
   route('POST', '/ai/ask', (a, req, reply) => { const b = parse(z.object({ question: str(5000).min(1), history: z.array(z.object({ role: z.enum(['user', 'assistant']), content: text })).max(40) }), req.body); return sse(reply, (send, signal) => ai.ask(a, b.question, b.history, (refs) => send({ refs }), (t) => send({ t }), signal)); });
   route('POST', '/ai/weekly', (a, _req, reply) => sse(reply, (send, signal) => ai.weekly(a, (t) => send({ t }), signal)));
 
   /* ---------- 管理后台 ---------- */
-  const admin = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, h: H) => route(method, `/admin${url}`, (a, req, reply) => { need(a, 'admin', '管理后台'); return h(a, req, reply); });
+  const admin = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, h: H) => route(method, `/admin${url}`, (a, req, reply) => { need(a, 'admin', tr('管理后台')); return h(a, req, reply); });
   const userShape = { username: str(50), name: str(50), title: str(50), password: str().optional(), role_ids: z.array(id).max(20), active: z.boolean().optional() };
   admin('GET', '/users', () => all<auth.UserRow>('SELECT id, username, name, title, active, must_change, created_at, last_login_at FROM users ORDER BY active DESC, id').map((u) => ({ ...u, role_ids: auth.rolesOf(u.id).map((r) => r.id) })));
   admin('POST', '/users', (a, req) => ({ id: auth.createUser(a, parse(z.object(userShape), req.body)) }));
@@ -338,13 +339,13 @@ export async function buildApp() {
   admin('PATCH', '/roles/:id', (a, req) => { auth.saveRole(a, pid(req), parse(roleShape, req.body)); });
   admin('DELETE', '/roles/:id', (a, req) => auth.deleteRole(a, pid(req)));
   admin('GET', '/settings', () => ({ team_name: setting('team_name', ''), wip_limit: tasks.wipLimit(), strict_order: tasks.strictOrder(), ai: ai.aiPublic(), backups: listBackups(), data_dir: DATA_DIR }));
-  admin('PATCH', '/settings', (a, req) => { const b = parse(z.object({ team_name: str(50), wip_limit: z.number().int().min(1).max(10), strict_order: z.boolean() }).partial(), req.body); for (const [k, v] of Object.entries(b)) setSetting(k, v); logEvent(a, 'system', 0, 'settings', '修改了系统设置'); });
+  admin('PATCH', '/settings', (a, req) => { const b = parse(z.object({ team_name: str(50), wip_limit: z.number().int().min(1).max(10), strict_order: z.boolean() }).partial(), req.body); for (const [k, v] of Object.entries(b)) setSetting(k, v); logEvent(a, 'system', 0, 'settings', tr('修改了系统设置')); });
   admin('POST', '/ai', (a, req) => ai.saveAi(a, parse(z.object({ provider: z.enum(['anthropic', 'openai']), base_url: str(500), model: str(100), key: str(500).optional() }), req.body)));
   admin('POST', '/ai/test', async (a) => ({ reply: await ai.testAi(a) }));
-  admin('POST', '/backup', (a) => { const f = backupNow(true); logEvent(a, 'system', 0, 'backup', `手动备份 ${f}`); return { file: f }; });
+  admin('POST', '/backup', (a) => { const f = backupNow(true); logEvent(a, 'system', 0, 'backup', tr('手动备份 {0}', f)); return { file: f }; });
   const site = (req: FastifyRequest) => setSetting('site_url', `${req.protocol}://${req.host}`);
   admin('GET', '/releases', () => releases.adminView());
-  admin('POST', '/releases/sync', async () => { const r = await Promise.allSettled(releases.BRAND_KEYS.map(releases.syncBrand)); if (r.some((x) => x.status === 'rejected')) fail(502, '有一份清单没读到，过几分钟会自动再试。'); });
+  admin('POST', '/releases/sync', async () => { const r = await Promise.allSettled(releases.BRAND_KEYS.map(releases.syncBrand)); if (r.some((x) => x.status === 'rejected')) fail(502, tr('有一份清单没读到，过几分钟会自动再试。')); });
   admin('PATCH', '/releases', (a, req) => { const b = parse(z.object({ brand, public: z.boolean() }), req.body); site(req); releases.setPublic(a, b.brand, b.public); });
   admin('POST', '/robots', (a, req) => { const b = parse(z.object({ name: str(50), url: str(500), brands: z.array(brand).max(2) }), req.body); const rid = releases.addRobot(a, b); site(req); return { id: rid }; });
   admin('DELETE', '/robots/:id', (a, req) => releases.removeRobot(a, pid(req)));
@@ -355,12 +356,12 @@ export async function buildApp() {
   const bearer = (req: FastifyRequest) => { const token = req.headers.authorization?.match(/^Bearer\s+(\S+)$/i)?.[1]; return token ? auth.tokenUser(token) : null; };
   app.route({
     // 传图写在参数里时内容大，放宽一些，超了由工具说清楚该怎么传；没有令牌的不等内容传完就拒绝。
-    method: ['GET', 'POST', 'DELETE'], url: '/mcp', bodyLimit: 16 * 1024 * 1024, onRequest: async (req, reply) => { if (!bearer(req)) return reply.code(401).header('www-authenticate', 'Bearer').send({ error: '访问令牌无效。在网页的“接入 AI 工具”里新建一个。' }); }, handler: async (req, reply) => {
+    method: ['GET', 'POST', 'DELETE'], url: '/mcp', bodyLimit: 16 * 1024 * 1024, onRequest: async (req, reply) => { if (!bearer(req)) return reply.code(401).header('www-authenticate', 'Bearer').send({ error: tr('访问令牌无效。在网页的“接入 AI 工具”里新建一个。') }); }, handler: async (req, reply) => {
       const uid = bearer(req);
-      if (!uid) return reply.code(401).header('www-authenticate', 'Bearer').send({ error: '访问令牌无效。在网页的“接入 AI 工具”里新建一个。' });
+      if (!uid) return reply.code(401).header('www-authenticate', 'Bearer').send({ error: tr('访问令牌无效。在网页的“接入 AI 工具”里新建一个。') });
       const session = req.headers['mcp-session-id'];
       if (req.method === 'DELETE') { closeSession(session); return { ok: true }; }
-      if (req.method === 'GET' && !req.headers.accept?.includes('text/event-stream')) return reply.code(406).send({ error: '这是给编程工具用的地址，在“接入 AI 工具”里看怎么配置。' });
+      if (req.method === 'GET' && !req.headers.accept?.includes('text/event-stream')) return reply.code(406).send({ error: tr('这是给编程工具用的地址，在“接入 AI 工具”里看怎么配置。') });
       reply.hijack();
       if (req.method === 'GET') { streams.add(reply.raw); reply.raw.on('close', () => streams.delete(reply.raw)); return openStream(auth.actorOf(uid, 'ai'), session, reply.raw, () => bearer(req) === uid); }
       try { await handleMcp(auth.actorOf(uid, 'ai'), req.raw, reply.raw, req.body, `${req.protocol}://${req.host}`); } catch (e) { console.error('[mcp]', e); if (!reply.raw.headersSent) reply.raw.writeHead(500); reply.raw.end(); }
@@ -371,14 +372,15 @@ export async function buildApp() {
 
   /* ---------- 网页 ---------- */
   const dist = path.join(ROOT, 'dist');
-  if (existsSync(dist)) await app.register(fastifyStatic, { root: dist, wildcard: false, setHeaders: (reply, p) => { reply.header('cache-control', p.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache'); } });
+  if (existsSync(dist)) await app.register(fastifyStatic, { root: dist, wildcard: false, index: false, setHeaders: (reply, p) => { reply.header('cache-control', p.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache'); } });
+  const page = () => { const h = readFileSync(path.join(dist, 'index.html'), 'utf8'); return UI === 'zh' ? h.replace('<html lang="en"', '<html lang="zh-CN"').replaceAll('Youxu', '有序') : h; };
   // 对外的版本页：标题和图标不带“有序”，搜索引擎不收录。
   const outside = (b: keyof typeof BRANDS) => readFileSync(path.join(dist, 'index.html'), 'utf8').replace(/<html lang="[^"]*"/, `<html lang="${BRANDS[b].lang === 'zh' ? 'zh-CN' : 'en'}"`).replace(/<title>[^<]*<\/title>/, `<title>${BRANDS[b].title}</title>`).replace(/<link rel="icon"[^>]*>/, '<link rel="icon" href="data:," />').replace(/\s*<(?:link rel="(?:manifest|apple-touch-icon)"|meta name="apple-mobile)[^>]*>/g, '');
   app.setNotFoundHandler((req, reply) => {
-    if (req.url.startsWith('/api/') || req.method !== 'GET' || !existsSync(dist)) return reply.code(404).send({ error: '没有这个地址。' });
+    if (req.url.startsWith('/api/') || req.method !== 'GET' || !existsSync(dist)) return reply.code(404).send({ error: tr('没有这个地址。') });
     const b = brandOfPath(req.url.match(/^\/v\/([\w-]+)/)?.[1] ?? '');
     if (b) return reply.header('cache-control', 'no-cache').header('x-robots-tag', 'noindex').type('text/html; charset=utf-8').send(outside(b));
-    return reply.sendFile('index.html');
+    return reply.header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(page());
   });
   return app;
 }
@@ -390,10 +392,10 @@ export function listBackups() {
 }
 export function backupNow(manual = false): string {
   const stamp = manual ? `${today()}-${now().slice(11, 19).replaceAll(':', '')}` : today();
-  const name = `pm-${stamp}${manual ? '-手动' : ''}.db`;
+  const name = `pm-${stamp}${manual ? tr('-手动') : ''}.db`;
   const file = path.join(BACKUP_DIR, name);
   if (!existsSync(file)) backupTo(file);
-  for (const old of listBackups().filter((b) => !b.file.includes('手动')).slice(30)) rmSync(path.join(BACKUP_DIR, old.file), { force: true });
+  for (const old of listBackups().filter((b) => !b.file.includes(tr('手动'))).slice(30)) rmSync(path.join(BACKUP_DIR, old.file), { force: true });
   return name;
 }
 export { update };

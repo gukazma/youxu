@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n.ts';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
 import { BootCtx, useApi, useCan, type Boot, type Me } from './lib.ts';
 import { Lightbox } from './media.tsx';
@@ -58,7 +59,7 @@ function Shell() {
         <Route path="/client" element={<Client />} />
         <Route path="/me" element={<MePage />} />
         <Route path="/admin" element={can('admin') ? <Admin /> : <Navigate to="/" replace />} />
-        <Route path="*" element={<Page title="没有这个页面"><Link className="link" to="/">回到工作台</Link></Page>} />
+        <Route path="*" element={<Page title={tr('没有这个页面')}><Link className="link" to="/">{tr('回到工作台')}</Link></Page>} />
       </Routes>
     </Layout>
   );

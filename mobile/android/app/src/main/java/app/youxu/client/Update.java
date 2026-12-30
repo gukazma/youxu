@@ -39,9 +39,9 @@ public class Update extends BroadcastReceiver {
             SharedPreferences m = memo(a);
             // 说过“以后再说”的，同一版一天只问一次。
             if (a.isFinishing() || !Watch.front || (v.equals(m.getString("later", "")) && System.currentTimeMillis() - m.getLong("laterAt", 0) < 24 * HOUR)) return;
-            new AlertDialog.Builder(a).setTitle("有序有新版 " + v).setMessage("现在更新只要几秒，登录不会丢。更新时应用会关一下，好了再点开就行。\n\n手机如果问要不要允许有序安装应用，请点允许，只会问这一次。")
-                .setPositiveButton("现在更新", (d, w) -> { say(a, "正在更新"); new Thread(() -> work(a.getApplicationContext(), v, file, size, true)).start(); })
-                .setNegativeButton("以后再说", (d, w) -> m.edit().putString("later", v).putLong("laterAt", System.currentTimeMillis()).apply()).show();
+            new AlertDialog.Builder(a).setTitle(L.t("有序有新版 ", "New Youxu version: ") + v).setMessage(L.t("现在更新只要几秒，登录不会丢。更新时应用会关一下，好了再点开就行。\n\n手机如果问要不要允许有序安装应用，请点允许，只会问这一次。", "Updating takes a few seconds and you stay signed in. The app closes while it updates; just open it again.\n\nIf your phone asks whether Youxu may install apps, choose Allow. It only asks once."))
+                .setPositiveButton(L.t("现在更新", "Update now"), (d, w) -> { say(a, L.t("正在更新", "Updating")); new Thread(() -> work(a.getApplicationContext(), v, file, size, true)).start(); })
+                .setNegativeButton(L.t("以后再说", "Later"), (d, w) -> m.edit().putString("later", v).putLong("laterAt", System.currentTimeMillis()).apply()).show();
         }))).start();
     }
     /** 后台检查，在工作线程里调用，装完才返回：任务一结束系统就会冻住应用，剩下的就做不完了。 */
@@ -73,7 +73,7 @@ public class Update extends BroadcastReceiver {
     private static void work(Context c, String version, String file, long size, boolean asked) {
         if (!busy.compareAndSet(false, true)) return;
         try { install(c, version, file, size, asked); }
-        catch (Exception e) { android.util.Log.w("youxu", "没更新成", e); if (asked) new android.os.Handler(c.getMainLooper()).post(() -> say(c, "没更新成，检查一下网络再试")); }
+        catch (Exception e) { android.util.Log.w("youxu", "没更新成", e); if (asked) new android.os.Handler(c.getMainLooper()).post(() -> say(c, L.t("没更新成，检查一下网络再试", "The update failed. Check your network and try again"))); }
         finally { busy.set(false); }
     }
     private static void install(Context c, String version, String file, long size, boolean asked) throws Exception {
@@ -95,7 +95,7 @@ public class Update extends BroadcastReceiver {
                 for (int n; (n = in.read(b)) > 0; got += n) out.write(b, 0, n);
                 s.fsync(out);
             } finally { h.disconnect(); }
-            if (got != size) throw new IOException("安装包没下全");
+            if (got != size) throw new IOException(L.t("安装包没下全", "The download is incomplete"));
             // 等下载时用户又打开了应用，就不在他眼前把应用关掉，下次再说。
             if (!asked && Watch.front) { s.abandon(); return; }
             memo(c).edit().putBoolean("asked", asked).apply();
@@ -111,7 +111,7 @@ public class Update extends BroadcastReceiver {
             boolean asked = memo(c).getBoolean("asked", false);
             memo(c).edit().clear().apply();
             // 系统不许装完自己打开，留一条通知让他点回来。后台装的不打扰。
-            if (asked) notice(c, "更新好了", "现在是 " + BuildConfig.VERSION_NAME + "，点这里接着用。", PendingIntent.getActivity(c, NOTICE, new Intent(c, Main.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+            if (asked) notice(c, L.t("更新好了", "Updated"), L.t("现在是 ", "This is now version ") + BuildConfig.VERSION_NAME + L.t("，点这里接着用。", ". Tap to continue."), PendingIntent.getActivity(c, NOTICE, new Intent(c, Main.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
             return;
         }
         int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
@@ -122,10 +122,10 @@ public class Update extends BroadcastReceiver {
             ok.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (Watch.front) try { c.startActivity(ok); return; } catch (ActivityNotFoundException e) { /* 打不开就发通知 */ }
             memo(c).edit().putString("told", version).putLong("toldAt", System.currentTimeMillis()).apply();
-            notice(c, "有序有新版 " + version, "点这里更新，几秒就好。", PendingIntent.getActivity(c, NOTICE, ok, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+            notice(c, L.t("有序有新版 ", "New Youxu version: ") + version, L.t("点这里更新，几秒就好。", "Tap to update. It takes a few seconds."), PendingIntent.getActivity(c, NOTICE, ok, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         } else if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED) {
             android.util.Log.w("youxu", "没装上：" + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
-            if (i.getBooleanExtra("asked", false)) say(c, "没装上，可以到“客户端”页下载安装包");
+            if (i.getBooleanExtra("asked", false)) say(c, L.t("没装上，可以到“客户端”页下载安装包", "It was not installed. You can download it from the “Get the apps” page"));
         }
     }
     private static void notice(Context c, String title, String text, PendingIntent p) {

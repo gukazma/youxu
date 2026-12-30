@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n.ts';
 import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -5,30 +6,30 @@ import { DATA_DIR, all, get, insert, run, tx, update } from './db.ts';
 import { fail, logEvent, now, parseList, type Actor, type Via } from './util.ts';
 
 export const PERMS: { key: string; name: string; group: string }[] = [
-  { key: 'request.create', name: '提需求', group: '需求' },
-  { key: 'request.view_all', name: '查看所有人的需求、排期和项目', group: '需求' },
-  { key: 'request.triage', name: '评审需求', group: '需求' },
-  { key: 'task.work', name: '承接任务', group: '任务' },
-  { key: 'queue.manage', name: '派工与排序', group: '任务' },
-  { key: 'interrupt.request', name: '申请插队', group: '任务' },
-  { key: 'interrupt.approve', name: '批准插队', group: '任务' },
-  { key: 'project.manage', name: '新建和归档项目', group: '项目' },
-  { key: 'report.view', name: '查看团队统计', group: '项目' },
-  { key: 'kb.view', name: '查看文档', group: '知识库' },
-  { key: 'kb.edit', name: '编写文档', group: '知识库' },
-  { key: 'asset.view', name: '查看源码与交付物', group: '知识库' },
-  { key: 'asset.edit', name: '登记源码与交付物', group: '知识库' },
-  { key: 'ai.use', name: '使用 AI', group: '系统' },
-  { key: 'admin', name: '管理后台', group: '系统' },
+  { key: 'request.create', name: tr('提需求'), group: tr('auth.ts|需求') },
+  { key: 'request.view_all', name: tr('查看所有人的需求、排期和项目'), group: tr('auth.ts|需求') },
+  { key: 'request.triage', name: tr('评审需求'), group: tr('auth.ts|需求') },
+  { key: 'task.work', name: tr('承接任务'), group: tr('auth.ts|任务') },
+  { key: 'queue.manage', name: tr('派工与排序'), group: tr('auth.ts|任务') },
+  { key: 'interrupt.request', name: tr('申请插队'), group: tr('auth.ts|任务') },
+  { key: 'interrupt.approve', name: tr('批准插队'), group: tr('auth.ts|任务') },
+  { key: 'project.manage', name: tr('新建和归档项目'), group: tr('auth.ts|项目') },
+  { key: 'report.view', name: tr('查看团队统计'), group: tr('auth.ts|项目') },
+  { key: 'kb.view', name: tr('查看文档'), group: tr('auth.ts|知识库') },
+  { key: 'kb.edit', name: tr('编写文档'), group: tr('auth.ts|知识库') },
+  { key: 'asset.view', name: tr('查看源码与交付物'), group: tr('auth.ts|知识库') },
+  { key: 'asset.edit', name: tr('登记源码与交付物'), group: tr('auth.ts|知识库') },
+  { key: 'ai.use', name: tr('使用 AI'), group: tr('系统') },
+  { key: 'admin', name: tr('auth.ts|管理后台'), group: tr('系统') },
 ];
 const ALL = PERMS.map((p) => p.key);
 const BUILTIN_ROLES = [
-  { key: 'admin', name: '管理员', description: '管理账号、角色和系统设置', perms: ALL.filter((p) => p !== 'task.work') },
-  { key: 'leader', name: '领导', description: '提需求、评审、拆任务、派工排序、批准插队', perms: ['request.create', 'request.view_all', 'request.triage', 'queue.manage', 'interrupt.request', 'interrupt.approve', 'project.manage', 'report.view', 'kb.view', 'asset.view', 'ai.use'] },
+  { key: 'admin', name: tr('管理员'), description: tr('管理账号、角色和系统设置'), perms: ALL.filter((p) => p !== 'task.work') },
+  { key: 'leader', name: tr('领导'), description: tr('提需求、评审、拆任务、派工排序、批准插队'), perms: ['request.create', 'request.view_all', 'request.triage', 'queue.manage', 'interrupt.request', 'interrupt.approve', 'project.manage', 'report.view', 'kb.view', 'asset.view', 'ai.use'] },
 
-  { key: 'dev', name: '研发', description: '承接任务，沉淀源码和文档', perms: ['request.create', 'task.work', 'interrupt.request', 'kb.view', 'kb.edit', 'asset.view', 'asset.edit', 'ai.use'] },
-  { key: 'support', name: '技术', description: '对接客户，提需求并跟进，参与验收', perms: ['request.create', 'interrupt.request', 'kb.view', 'kb.edit', 'asset.view', 'ai.use'] },
-  { key: 'sales', name: '销售', description: '提交客户需求，查看自己需求的进展', perms: ['request.create', 'interrupt.request', 'kb.view', 'ai.use'] },
+  { key: 'dev', name: tr('研发'), description: tr('承接任务，沉淀源码和文档'), perms: ['request.create', 'task.work', 'interrupt.request', 'kb.view', 'kb.edit', 'asset.view', 'asset.edit', 'ai.use'] },
+  { key: 'support', name: tr('技术'), description: tr('对接客户，提需求并跟进，参与验收'), perms: ['request.create', 'interrupt.request', 'kb.view', 'kb.edit', 'asset.view', 'ai.use'] },
+  { key: 'sales', name: tr('销售'), description: tr('提交客户需求，查看自己需求的进展'), perms: ['request.create', 'interrupt.request', 'kb.view', 'ai.use'] },
 ];
 for (const r of BUILTIN_ROLES) {
   if (!get('SELECT id FROM roles WHERE key=?', r.key)) insert('roles', { ...r, perms: JSON.stringify(r.perms), builtin: 1 });
@@ -44,7 +45,7 @@ function verifyPassword(pw: string, stored: string): boolean {
   const want = Buffer.from(hash, 'base64');
   return timingSafeEqual(want, scryptSync(pw, Buffer.from(salt, 'base64'), want.length, { N: 16384, r: 8, p: 1 }));
 }
-export function checkPasswordRule(pw: string): void { if (pw.length < 8) fail(400, '密码至少 8 位。'); }
+export function checkPasswordRule(pw: string): void { if (pw.length < 8) fail(400, tr('密码至少 8 位。')); }
 
 export interface UserRow { id: number; username: string; name: string; title: string; active: number; must_change: number; created_at: string; last_login_at: string | null }
 export function rolesOf(userId: number): { id: number; key: string; name: string; perms: string }[] {
@@ -52,7 +53,7 @@ export function rolesOf(userId: number): { id: number; key: string; name: string
 }
 export function actorOf(userId: number, via: Via = 'web'): Actor {
   const u = get<UserRow>('SELECT * FROM users WHERE id=? AND active=1', userId);
-  if (!u) fail(401, '账号不存在或已停用。');
+  if (!u) fail(401, tr('账号不存在或已停用。'));
   const perms = new Set<string>();
   for (const r of rolesOf(userId)) for (const p of parseList(r.perms)) perms.add(p);
   return { id: u.id, name: u.name, perms, via };
@@ -72,10 +73,10 @@ export function ensureSetupCode(): string | null {
 }
 let setupFails = 0;
 export function setup(input: { code: string; name: string; username: string; password: string }): number {
-  if (!needsSetup()) fail(409, '系统已经初始化过了，请直接登录。');
-  if (setupFails >= 20) fail(429, '安装码错误次数太多，请重启服务后再试。');
+  if (!needsSetup()) fail(409, tr('系统已经初始化过了，请直接登录。'));
+  if (setupFails >= 20) fail(429, tr('安装码错误次数太多，请重启服务后再试。'));
   ensureSetupCode();
-  if (input.code.trim() !== readFileSync(SETUP_FILE, 'utf8').trim()) { setupFails++; fail(400, '安装码不对。安装码在服务器 data 目录的 setup-code.txt 里。'); }
+  if (input.code.trim() !== readFileSync(SETUP_FILE, 'utf8').trim()) { setupFails++; fail(400, tr('安装码不对。安装码在服务器 data 目录的 setup-code.txt 里。')); }
   checkPasswordRule(input.password);
   const id = createUser(null, { ...input, title: '', role_ids: [get<{ id: number }>(`SELECT id FROM roles WHERE key='admin'`)!.id] });
   rmSync(SETUP_FILE, { force: true });
@@ -88,13 +89,13 @@ const DUMMY = hashPassword(randomBytes(8).toString('hex'));
 export function login(username: string, password: string, ip: string): { token: string; user: UserRow } {
   const key = `${username.toLowerCase()}|${ip}`;
   const f = failures.get(key);
-  if (f && f.n >= 8 && f.until > Date.now()) fail(429, '密码错误次数太多，请 15 分钟后再试。');
+  if (f && f.n >= 8 && f.until > Date.now()) fail(429, tr('密码错误次数太多，请 15 分钟后再试。'));
   const u = get<UserRow & { password_hash: string }>('SELECT * FROM users WHERE username=?', username.trim());
   const ok = verifyPassword(password, u?.password_hash ?? DUMMY);
   if (!u || !ok || !u.active) {
     const n = f && f.until > Date.now() ? f.n + 1 : 1;
     failures.set(key, { n, until: Date.now() + 15 * 60_000 });
-    fail(401, '用户名或密码不对。密码区分大小写。');
+    fail(401, tr('用户名或密码不对。密码区分大小写。'));
   }
   failures.delete(key);
   return { token: openSession(u.id), user: u };
@@ -117,7 +118,7 @@ export function closeSession(token: string | undefined): void { if (token) run('
 export function createToken(a: Actor, name: string): string {
   const token = `pm_${randomBytes(24).toString('base64url')}`;
   insert('tokens', { user_id: a.id, name, hash: sha(token), hint: `${token.slice(0, 7)}…${token.slice(-4)}`, created_at: now() });
-  logEvent(a, 'user', a.id, 'token', `创建了访问令牌「${name}」`);
+  logEvent(a, 'user', a.id, 'token', tr('创建了访问令牌「{0}」', name));
   return token;
 }
 export function tokenUser(token: string): number | null {
@@ -132,26 +133,26 @@ export interface UserInput { username: string; name: string; title: string; pass
 export function createUser(a: Actor | null, i: UserInput): number {
   checkPasswordRule(i.password ?? '');
   const username = i.username.trim();
-  if (!username || !i.name.trim()) fail(400, '用户名和姓名都要填。');
-  if (get('SELECT id FROM users WHERE username=?', username)) fail(409, `用户名「${username}」已经有人用了。`);
+  if (!username || !i.name.trim()) fail(400, tr('用户名和姓名都要填。'));
+  if (get('SELECT id FROM users WHERE username=?', username)) fail(409, tr('用户名「{0}」已经有人用了。', username));
   return tx(() => {
     const id = insert('users', { username, name: i.name.trim(), title: i.title, password_hash: hashPassword(i.password!), must_change: a ? 1 : 0, created_at: now() });
     setRoles(id, i.role_ids);
-    logEvent(a, 'user', id, 'create', `新增账号 ${i.name}`);
+    logEvent(a, 'user', id, 'create', tr('新增账号 {0}', i.name));
     return id;
   });
 }
 function setRoles(userId: number, roleIds: number[]): void {
-  if (!roleIds.length) fail(400, '至少给这个人选一个角色。');
+  if (!roleIds.length) fail(400, tr('至少给这个人选一个角色。'));
   run('DELETE FROM user_roles WHERE user_id=?', userId);
   for (const r of new Set(roleIds)) run('INSERT INTO user_roles (user_id,role_id) VALUES (?,?)', userId, r);
 }
-function assertAdminLeft(): void { if (!usersWith('admin').length) fail(409, '至少要保留一个能进管理后台的账号。'); }
+function assertAdminLeft(): void { if (!usersWith('admin').length) fail(409, tr('至少要保留一个能进管理后台的账号。')); }
 export function updateUser(a: Actor, id: number, i: Partial<UserInput>): void {
-  const u = get<UserRow>('SELECT * FROM users WHERE id=?', id) ?? fail(404, '没有这个账号。');
+  const u = get<UserRow>('SELECT * FROM users WHERE id=?', id) ?? fail(404, tr('没有这个账号。'));
   if (i.active === false) {
     const open = get<{ n: number }>(`SELECT count(*) n FROM tasks WHERE assignee_id=? AND status IN ('doing','paused','queued','review')`, id)!.n;
-    if (open) fail(409, `${u.name} 名下还有 ${open} 件没完成的任务，先在排期里转给别人再停用。`);
+    if (open) fail(409, tr('{0} 名下还有 {1} 件没完成的任务，先在排期里转给别人再停用。', u.name, open));
   }
   tx(() => {
     update('users', id, { name: i.name?.trim() || undefined, title: i.title, active: i.active });
@@ -159,33 +160,33 @@ export function updateUser(a: Actor, id: number, i: Partial<UserInput>): void {
     if (i.role_ids) setRoles(id, i.role_ids);
     if (i.active === false) { run('DELETE FROM sessions WHERE user_id=?', id); run('DELETE FROM tokens WHERE user_id=?', id); }
     assertAdminLeft();
-    logEvent(a, 'user', id, 'update', `${i.password ? '重置了密码' : i.active === false ? '停用了账号' : '修改了账号'} ${u.name}`);
+    logEvent(a, 'user', id, 'update', `${i.password ? tr('重置了密码') : i.active === false ? tr('停用了账号') : tr('修改了账号')} ${u.name}`);
   });
 }
 /** 第一次登录、或管理员刚重置过时，他就是用那个密码进来的，不再问一遍：重置时旧的登录都作废了，不会是别人留下的登录。 */
 export function changePassword(a: Actor, oldPw: string | undefined, newPw: string, keep?: string): void {
   const u = get<{ password_hash: string; must_change: number }>('SELECT password_hash, must_change FROM users WHERE id=?', a.id)!;
-  if (!u.must_change && !verifyPassword(oldPw ?? '', u.password_hash)) fail(400, '当前密码不对。密码区分大小写，点右边的眼睛可以看到输入的内容。');
+  if (!u.must_change && !verifyPassword(oldPw ?? '', u.password_hash)) fail(400, tr('当前密码不对。密码区分大小写，点右边的眼睛可以看到输入的内容。'));
   checkPasswordRule(newPw);
-  if (verifyPassword(newPw, u.password_hash)) fail(400, '新密码和现在的一样，换一个。');
+  if (verifyPassword(newPw, u.password_hash)) fail(400, tr('新密码和现在的一样，换一个。'));
   update('users', a.id, { password_hash: hashPassword(newPw), must_change: 0 });
   run('DELETE FROM sessions WHERE user_id=? AND hash<>?', a.id, keep ? sha(keep) : '');
 }
 export function saveRole(a: Actor, id: number | null, i: { name: string; description: string; perms: string[] }): number {
-  if (!i.name.trim()) fail(400, '角色要有名字。');
+  if (!i.name.trim()) fail(400, tr('角色要有名字。'));
   const perms = JSON.stringify(ALL.filter((p) => i.perms.includes(p)));
   return tx(() => {
-    if (id) { if (!get('SELECT id FROM roles WHERE id=?', id)) fail(404, '没有这个角色。'); update('roles', id, { name: i.name.trim(), description: i.description, perms }); }
+    if (id) { if (!get('SELECT id FROM roles WHERE id=?', id)) fail(404, tr('没有这个角色。')); update('roles', id, { name: i.name.trim(), description: i.description, perms }); }
     else id = insert('roles', { key: `r_${randomBytes(4).toString('hex')}`, name: i.name.trim(), description: i.description, perms });
     assertAdminLeft();
-    logEvent(a, 'user', id, 'role', `保存角色「${i.name}」`);
+    logEvent(a, 'user', id, 'role', tr('保存角色「{0}」', i.name));
     return id;
   });
 }
 export function deleteRole(a: Actor, id: number): void {
-  const r = get<{ name: string; builtin: number }>('SELECT * FROM roles WHERE id=?', id) ?? fail(404, '没有这个角色。');
-  if (r.builtin) fail(409, '内置角色不能删，可以改它的权限。');
-  if (get('SELECT 1 FROM user_roles WHERE role_id=?', id)) fail(409, `还有人是「${r.name}」，先给他们换个角色。`);
+  const r = get<{ name: string; builtin: number }>('SELECT * FROM roles WHERE id=?', id) ?? fail(404, tr('没有这个角色。'));
+  if (r.builtin) fail(409, tr('内置角色不能删，可以改它的权限。'));
+  if (get('SELECT 1 FROM user_roles WHERE role_id=?', id)) fail(409, tr('还有人是「{0}」，先给他们换个角色。', r.name));
   run('DELETE FROM roles WHERE id=?', id);
-  logEvent(a, 'user', id, 'role', `删除角色「${r.name}」`);
+  logEvent(a, 'user', id, 'role', tr('删除角色「{0}」', r.name));
 }

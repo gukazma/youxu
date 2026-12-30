@@ -3,6 +3,7 @@
  * 坏文件或超大文件最多弄垮这个进程，不影响网站。
  *   node extract.ts <文件> <word|sheet|pdf> <要第几张图片，0 表示要文字>
  */
+import { tr } from '../shared/i18n.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { cellText } from '../shared/files.ts';
@@ -27,7 +28,7 @@ function htmlToText(html: string): string {
     else if (tag === 'br') out.push(cell ? ' ' : '\n');
     else if (tag === 'ul' || tag === 'ol') { if (close) { lists.pop(); if (!lists.length) out.push('\n\n'); } else lists.push({ ol: tag === 'ol', n: 0 }); }
     else if (tag === 'li') { const l = lists.at(-1); if (!close && l) out.push(cell ? ' ' : `\n${'  '.repeat(lists.length - 1)}`, l.ol ? `${++l.n}. ` : '- '); }
-    else if (tag === 'img') out.push(`[图片 ${attr.match(/src="#(\d+)"/)?.[1] ?? '?'}]`);
+    else if (tag === 'img') out.push(tr('[图片 {0}]', attr.match(/src="#(\d+)"/)?.[1] ?? '?'));
     else if (tag === 'a') { if (close) { const h = links.pop(); if (h) out.push(` (${h})`); } else links.push(unescape(attr.match(/href="(https?:[^"]*)"/)?.[1] ?? '')); }
   }
   return out.join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -45,11 +46,11 @@ async function sheet(file: string): Promise<Extracted> {
   const { default: read } = await import('read-excel-file/universal-single-thread'), b = readFileSync(file);
   const list = (await read(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer)) as unknown as { sheet: string; data: unknown[][] }[];
   return {
-    text: list.map((s) => `# 工作表：${s.sheet}（${s.data.length} 行，每行开头是行号，用制表符分列）\n${s.data.map((r, i) => {
+    text: list.map((s) => tr('# 工作表：{0}（{1} 行，每行开头是行号，用制表符分列）\n{2}', s.sheet, s.data.length, s.data.map((r, i) => {
       const cells = r.map((v) => cellText(v).replace(/\s+/g, ' ').trim());
       while (cells.length && !cells.at(-1)) cells.pop();
       return cells.length ? `${i + 1}\t${cells.join('\t')}\n` : '';
-    }).join('')}`).join('\n'),
+    }).join(''))).join('\n'),
   };
 }
 
@@ -67,7 +68,7 @@ async function pdf(file: string): Promise<Extracted> {
     const page = await doc.getPage(i), { items } = await page.getTextContent();
     const t = items.map((x) => ('str' in x ? x.str + (x.hasEOL ? '\n' : '') : '')).join('').trim();
     if (t) found = true;
-    out.push(`--- 第 ${i} 页 ---\n${t}`); size += t.length; page.cleanup();
+    out.push(tr('--- 第 {0} 页 ---\n{1}', i, t)); size += t.length; page.cleanup();
   }
   return { text: found ? out.join('\n\n') : '', pages: doc.numPages };
 }
@@ -76,11 +77,11 @@ const [file, kind, want] = process.argv.slice(2);
 let r: Extracted;
 try {
   const head = readFileSync(file).subarray(0, 4).toString('hex');
-  if (kind !== 'pdf' && head === 'd0cf11e0') r = { error: '文件设了打开密码，或者其实是老格式（.doc、.xls），读不了。请让提供的人去掉密码，另存为新格式再传。' };
+  if (kind !== 'pdf' && head === 'd0cf11e0') r = { error: tr('文件设了打开密码，或者其实是老格式（.doc、.xls），读不了。请让提供的人去掉密码，另存为新格式再传。') };
   else r = kind === 'word' ? await word(file, Number(want)) : kind === 'sheet' ? await sheet(file) : await pdf(file);
 } catch (e) {
   console.error(e);
-  r = { error: (e as Error).name === 'PasswordException' ? '文件设了打开密码，读不了。请让提供的人去掉密码再传。' : '文件内容解析不了，可能已损坏。' };
+  r = { error: (e as Error).name === 'PasswordException' ? tr('文件设了打开密码，读不了。请让提供的人去掉密码再传。') : tr('文件内容解析不了，可能已损坏。') };
 }
-if (r.text && r.text.length > MAX_CHARS) r.text = `${r.text.slice(0, MAX_CHARS)}\n（文件太长，后面的没有取出来。）`;
+if (r.text && r.text.length > MAX_CHARS) r.text = tr('{0}\n（文件太长，后面的没有取出来。）', r.text.slice(0, MAX_CHARS));
 process.stdout.write(JSON.stringify(r));

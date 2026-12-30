@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n.ts';
 import { ChevronLeft, ChevronRight, Download, FileImage, ImagePlus, LoaderCircle, Paperclip, Play, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react';
 import Markdown from 'react-markdown';
@@ -40,8 +41,8 @@ export async function upload(file: File, entity: string, id: number | null, onPr
     const x = new XMLHttpRequest();
     x.open('POST', `/api/files?entity=${entity}${id ? `&id=${id}` : ''}`);
     x.upload.onprogress = (e) => onProgress?.(e.total ? e.loaded / e.total : 0);
-    x.onload = () => { let d: any = {}; try { d = JSON.parse(x.responseText); } catch { /* 非 JSON 错误页 */ } if (x.status === 200) ok(d[0]); else no(new Error(d.error || '上传失败，请再试一次。')); };
-    x.onerror = () => no(new Error('上传中断了，请检查网络后再试。'));
+    x.onload = () => { let d: any = {}; try { d = JSON.parse(x.responseText); } catch { /* 非 JSON 错误页 */ } if (x.status === 200) ok(d[0]); else no(new Error(d.error || tr('上传失败，请再试一次。'))); };
+    x.onerror = () => no(new Error(tr('上传中断了，请检查网络后再试。')));
     x.send(form);
   });
 }
@@ -70,15 +71,15 @@ export function Md({ children }: { children: string }) {
       img: ({ node, src, alt }) => {
         const s = String(src ?? ''), text = alt && !FILE_NAME.test(alt) ? alt : '', id = s.match(/^\/api\/files\/(\d+)\/view/)?.[1];
         return <span className="block my-4">{s.endsWith('#video')
-          ? <video data-media={s} data-caption={text} controls preload="metadata" playsInline poster={id && thumbUrl(Number(id))} src={s.replace(/#video$/, '')} className="block w-full max-h-[70vh] rounded-xl bg-black" aria-label={text || '视频'} />
-          : <button type="button" className="block max-w-full" aria-label={`放大查看${text || '图片'}`} onClick={(e) => open(e.currentTarget.firstElementChild as HTMLElement)}><img data-media={s} data-caption={text} loading="lazy" src={s} alt={text} className="block max-h-[70vh] w-auto rounded-xl border border-line" /></button>}
+          ? <video data-media={s} data-caption={text} controls preload="metadata" playsInline poster={id && thumbUrl(Number(id))} src={s.replace(/#video$/, '')} className="block w-full max-h-[70vh] rounded-xl bg-black" aria-label={text || tr('视频')} />
+          : <button type="button" className="block max-w-full" aria-label={tr('放大查看{0}', text || tr('图片'))} onClick={(e) => open(e.currentTarget.firstElementChild as HTMLElement)}><img data-media={s} data-caption={text} loading="lazy" src={s} alt={text} className="block max-h-[70vh] w-auto rounded-xl border border-line" /></button>}
           {text && <span className="block text-[13px] text-ink-3 mt-1.5">{text}</span>}</span>;
       },
     }}>{children}</Markdown></div>
   );
 }
 
-const PENDING = '![正在上传 ';
+const PENDING = tr('![正在上传 ');
 /** 图片还没传完就保存，正文里会留下占位文字，所以保存按钮要等一等。 */
 export const uploading = (...texts: string[]) => texts.some((t) => t.includes(PENDING));
 
@@ -108,8 +109,8 @@ export function MdBox({ value, onChange, rows = 6, label, placeholder, className
       <textarea ref={ta} aria-label={label} autoFocus={autoFocus} rows={rows} value={value} placeholder={placeholder} onPaste={paste} onChange={(e) => set(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) onSubmit?.(); }} className={cx('block w-full bg-transparent px-4 py-3 outline-none resize-y', className)} />
       <div className="flex items-center gap-2 px-2 pb-2">
         <input ref={pick} type="file" multiple hidden onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = ''; }} />
-        <button type="button" onClick={() => pick.current?.click()} className="inline-flex items-center gap-1.5 h-8 px-2 rounded-md text-[13px] text-ink-2 hover:bg-sunken hover:text-ink whitespace-nowrap"><ImagePlus size={16} />图片、视频或文件</button>
-        {going.length ? <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-2 num" role="status"><LoaderCircle size={14} className="animate-spin" />正在上传 {Math.round((going.reduce((s, p) => s + p, 0) / going.length) * 100)}%</span> : <span className="text-[13px] text-ink-3 hidden sm:inline">也可以直接粘贴截图，或把文件拖进来</span>}
+        <button type="button" onClick={() => pick.current?.click()} className="inline-flex items-center gap-1.5 h-8 px-2 rounded-md text-[13px] text-ink-2 hover:bg-sunken hover:text-ink whitespace-nowrap"><ImagePlus size={16} />{tr('图片、视频或文件')}</button>
+        {going.length ? <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-2 num" role="status"><LoaderCircle size={14} className="animate-spin" />{tr('正在上传')} {Math.round((going.reduce((s, p) => s + p, 0) / going.length) * 100)}%</span> : <span className="text-[13px] text-ink-3 hidden sm:inline">{tr('也可以直接粘贴截图，或把文件拖进来')}</span>}
         <span className="ml-auto">{children}</span>
       </div>
     </div>
@@ -129,13 +130,13 @@ export function Lightbox() {
   const s = st.list[st.at], close = () => setSt(null), go = (d: number) => setSt((x) => x && { ...x, at: (x.at + d + x.list.length) % x.list.length }), src = s.src.replace(/#video$/, '');
   const btn = 'p-2.5 rounded-full text-white/85 hover:bg-white/15 hover:text-white focus-visible:outline-white';
   return (
-    <dialog ref={ref} aria-label="查看图片和视频" onCancel={(e) => { e.preventDefault(); close(); }} onKeyDown={(e) => { if ((e.target as HTMLElement).tagName === 'VIDEO') return; if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); }} className="w-dvw h-dvh max-w-none max-h-none m-0 p-0 bg-[#0b0f0d] text-white">
+    <dialog ref={ref} aria-label={tr('查看图片和视频')} onCancel={(e) => { e.preventDefault(); close(); }} onKeyDown={(e) => { if ((e.target as HTMLElement).tagName === 'VIDEO') return; if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); }} className="w-dvw h-dvh max-w-none max-h-none m-0 p-0 bg-[#0b0f0d] text-white">
       <div className="h-full flex flex-col">
-        <div className="flex items-center gap-2 px-4 h-14 flex-none"><span className="num text-white/70">{st.list.length > 1 && `${st.at + 1} / ${st.list.length}`}</span><span className="ml-auto flex items-center gap-1"><a className={btn} href={src.replace(/\/view$/, '')} download aria-label="下载原文件" title="下载原文件"><Download size={19} /></a><button type="button" className={btn} aria-label="关闭" onClick={close}><X size={21} /></button></span></div>
+        <div className="flex items-center gap-2 px-4 h-14 flex-none"><span className="num text-white/70">{st.list.length > 1 && `${st.at + 1} / ${st.list.length}`}</span><span className="ml-auto flex items-center gap-1"><a className={btn} href={src.replace(/\/view$/, '')} download aria-label={tr('下载原文件')} title={tr('下载原文件')}><Download size={19} /></a><button type="button" className={btn} aria-label={tr('关闭')} onClick={close}><X size={21} /></button></span></div>
         <div className="flex-1 min-h-0 flex items-center justify-center gap-2 px-2 sm:px-4" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-          {st.list.length > 1 && <button type="button" className={btn} aria-label="上一张" onClick={() => go(-1)}><ChevronLeft size={26} /></button>}
+          {st.list.length > 1 && <button type="button" className={btn} aria-label={tr('上一张')} onClick={() => go(-1)}><ChevronLeft size={26} /></button>}
           <div className="flex-1 min-w-0 h-full flex items-center justify-center" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>{s.video ? <video key={src} controls autoPlay playsInline src={src} className="max-w-full max-h-full rounded-lg" /> : <img key={src} src={src} alt={s.caption} className="max-w-full max-h-full object-contain rounded-lg" />}</div>
-          {st.list.length > 1 && <button type="button" className={btn} aria-label="下一张" onClick={() => go(1)}><ChevronRight size={26} /></button>}
+          {st.list.length > 1 && <button type="button" className={btn} aria-label={tr('下一张')} onClick={() => go(1)}><ChevronRight size={26} /></button>}
         </div>
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 px-5 py-4 min-h-14 flex-none">{s.caption && <p className="break-words text-center">{s.caption}</p>}{s.file && st.extra?.(s.file, close)}</div>
       </div>
@@ -154,7 +155,7 @@ export function Thumb({ id, video, alt = '', className }: { id: number; video?: 
 export function MediaWall({ files, big, extra }: { files: FileItem[]; big?: boolean; extra?: Extra }) {
   const slides = files.map((f) => ({ src: viewUrl(f.id), video: isVideo(f.mime), caption: f.caption, file: f }));
   return <ul className={cx('grid gap-3', big ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3 sm:grid-cols-5')}>{files.map((f, i) => (
-    <li key={f.id}><button type="button" onClick={() => openLightbox(slides, i, extra)} aria-label={`${isVideo(f.mime) ? '播放' : '查看'}${f.caption || f.name}`} className="block w-full h-full rounded-[14px] overflow-hidden group"><Thumb id={f.id} video={isVideo(f.mime)} alt={f.caption} className="w-full aspect-[4/3] transition-transform duration-500 group-hover:scale-[1.04]" /></button></li>
+    <li key={f.id}><button type="button" onClick={() => openLightbox(slides, i, extra)} aria-label={`${isVideo(f.mime) ? tr('播放') : tr('查看')}${f.caption || f.name}`} className="block w-full h-full rounded-[14px] overflow-hidden group"><Thumb id={f.id} video={isVideo(f.mime)} alt={f.caption} className="w-full aspect-[4/3] transition-transform duration-500 group-hover:scale-[1.04]" /></button></li>
   ))}</ul>;
 }
 /** 新建时就能选附件：先传成草稿，提交时一起归过去。 */
@@ -164,15 +165,15 @@ export function DraftFiles({ value, onChange, onBusy }: { value: FileItem[]; onC
   const send = async (files: File[]) => {
     if (!files.length || prog.length) return;
     onBusy(true); setProg(files.map((f) => ({ name: f.name, p: 0 })));
-    for (const [i, f] of files.entries()) try { const r = await upload(f, 'draft', null, (p) => setProg((x) => x.map((y, k) => (k === i ? { ...y, p } : y)))); latest.current = [...latest.current, r]; onChange(latest.current); } catch (e) { toast(`${f.name}：${(e as Error).message}`, true); }
+    for (const [i, f] of files.entries()) try { const r = await upload(f, 'draft', null, (p) => setProg((x) => x.map((y, k) => (k === i ? { ...y, p } : y)))); latest.current = [...latest.current, r]; onChange(latest.current); } catch (e) { toast(tr('{0}：{1}', f.name, (e as Error).message), true); }
     setProg([]); onBusy(false);
   };
   return (
     <div onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void send([...e.dataTransfer.files]); }} className={cx('rounded-[10px] border border-dashed px-4 py-3.5', over ? 'border-brand bg-brand-soft' : 'border-line-strong')}>
-      {!!value.length && <ul className="mb-3 space-y-1.5">{value.map((f) => <li key={f.id} className="flex items-center gap-2.5"><DocIcon name={f.name} size={17} /><span className="min-w-0 truncate">{f.name}</span><span className="num text-[13px] text-ink-3 whitespace-nowrap">{bytes(f.size)}</span><button type="button" aria-label={`移除 ${f.name}`} className="ml-auto p-1.5 rounded-lg text-ink-3 hover:bg-sunken hover:text-bad" onClick={() => onChange(value.filter((x) => x.id !== f.id))}><X size={15} /></button></li>)}</ul>}
+      {!!value.length && <ul className="mb-3 space-y-1.5">{value.map((f) => <li key={f.id} className="flex items-center gap-2.5"><DocIcon name={f.name} size={17} /><span className="min-w-0 truncate">{f.name}</span><span className="num text-[13px] text-ink-3 whitespace-nowrap">{bytes(f.size)}</span><button type="button" aria-label={tr('移除 {0}', f.name)} className="ml-auto p-1.5 rounded-lg text-ink-3 hover:bg-sunken hover:text-bad" onClick={() => onChange(value.filter((x) => x.id !== f.id))}><X size={15} /></button></li>)}</ul>}
       {!!prog.length && <ul className="mb-3 space-y-2" role="status">{prog.map((x, i) => <li key={i}><span className="flex justify-between gap-3 text-[13px]"><span className="truncate">{x.name}</span><span className="num text-ink-2">{Math.round(x.p * 100)}%</span></span><span className="block h-1 mt-1 rounded-full bg-brand-soft overflow-hidden"><span className="block h-full bar-fill" style={{ width: `${x.p * 100}%` }} /></span></li>)}</ul>}
-      <input ref={input} type="file" multiple hidden aria-label="选择附件" onChange={(e) => { void send([...(e.target.files ?? [])]); e.target.value = ''; }} />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><Btn size="sm" icon={<Paperclip size={14} />} busy={!!prog.length} onClick={() => input.current?.click()}>选择文件</Btn><span className="text-[13px] text-ink-3">Word、PDF、Excel、Markdown、压缩包都可以，也可以拖进来</span></div>
+      <input ref={input} type="file" multiple hidden aria-label={tr('选择附件')} onChange={(e) => { void send([...(e.target.files ?? [])]); e.target.value = ''; }} />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><Btn size="sm" icon={<Paperclip size={14} />} busy={!!prog.length} onClick={() => input.current?.click()}>{tr('选择文件')}</Btn><span className="text-[13px] text-ink-3">{tr('Word、PDF、Excel、Markdown、压缩包都可以，也可以拖进来')}</span></div>
     </div>
   );
 }
@@ -183,8 +184,8 @@ export function useUploads(entity: string, id: number) {
     if (!list.length) return;
     setProg(list.map((f) => ({ name: f.name, p: 0, size: f.size })));
     let ok = 0;
-    for (const [i, f] of list.entries()) try { await upload(f, entity, id, (p) => setProg((x) => x.map((y, k) => (k === i ? { ...y, p } : y)))); ok++; } catch (e) { toast(`${f.name}：${(e as Error).message}`, true); }
-    setProg([]); if (ok) toast(ok > 1 ? `传好了 ${ok} 个文件` : '传好了'); await qc.invalidateQueries();
+    for (const [i, f] of list.entries()) try { await upload(f, entity, id, (p) => setProg((x) => x.map((y, k) => (k === i ? { ...y, p } : y)))); ok++; } catch (e) { toast(tr('{0}：{1}', f.name, (e as Error).message), true); }
+    setProg([]); if (ok) toast(ok > 1 ? tr('传好了 {0} 个文件', ok) : tr('传好了')); await qc.invalidateQueries();
   };
   const bar = !!prog.length && <ul className="card rows my-2">{prog.map((x, i) => <li key={i} className="px-3.5 py-2"><span className="flex justify-between gap-3 text-[13px]"><span className="truncate">{x.name}</span><span className="num text-ink-2 whitespace-nowrap">{bytes(x.size)} · {Math.round(x.p * 100)}%</span></span><span className="block h-1 mt-1.5 rounded-full bg-sunken overflow-hidden"><span className="block h-full bg-brand" style={{ width: `${x.p * 100}%` }} /></span></li>)}</ul>;
   return { send, bar, busy: prog.length > 0 };
@@ -193,10 +194,10 @@ export function useUploads(entity: string, id: number) {
 export function Showcase({ projectId, files, cover, manage, meId }: { projectId: number; files: FileItem[]; cover: number | null; manage: boolean; meId: number }) {
   const list = files.filter(isMedia).sort((x, y) => Number(y.id === cover) - Number(x.id === cover)), { send, bar, busy } = useUploads('project', projectId), input = useRef<HTMLInputElement>(null), [over, setOver] = useState(false);
   const extra: Extra = (f, close) => <SlideTools key={f.id} f={f} projectId={projectId} isCover={f.id === cover} manage={manage} mine={f.uploader_id === meId} close={close} />;
-  const btn = <><input ref={input} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { void send([...(e.target.files ?? [])]); e.target.value = ''; }} /><Btn size="sm" busy={busy} icon={<ImagePlus size={15} />} onClick={() => input.current?.click()}>加图片或视频</Btn></>;
+  const btn = <><input ref={input} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { void send([...(e.target.files ?? [])]); e.target.value = ''; }} /><Btn size="sm" busy={busy} icon={<ImagePlus size={15} />} onClick={() => input.current?.click()}>{tr('加图片或视频')}</Btn></>;
   return (
     <div onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void send([...e.dataTransfer.files]); }} className={cx('mb-6 rounded-xl', over && 'outline-2 outline-dashed outline-brand outline-offset-4')}>
-      {list.length ? <><MediaWall files={list} big extra={extra} /><div className="mt-3">{btn}</div></> : <div className="rounded-2xl border border-dashed border-line-strong px-5 py-12 text-center text-ink-2"><p>放几张效果图或一段演示视频，别人一眼就懂这个项目做了什么。</p><div className="mt-3">{btn}</div></div>}
+      {list.length ? <><MediaWall files={list} big extra={extra} /><div className="mt-3">{btn}</div></> : <div className="rounded-2xl border border-dashed border-line-strong px-5 py-12 text-center text-ink-2"><p>{tr('放几张效果图或一段演示视频，别人一眼就懂这个项目做了什么。')}</p><div className="mt-3">{btn}</div></div>}
       {bar}
     </div>
   );
@@ -205,6 +206,6 @@ function SlideTools({ f, projectId, isCover, manage, mine, close }: { f: FileIte
   const { act, busy } = useAct(), [cap, setCap] = useState<string | null>(null);
   const b = 'h-8 px-3 rounded-lg border border-white/30 text-[13px] hover:bg-white/15 disabled:opacity-50';
   if (!manage && !mine) return null;
-  if (cap !== null) return <form className="flex gap-2 w-full max-w-[520px]" onSubmit={async (e) => { e.preventDefault(); if (await act(() => api('PATCH', `/files/${f.id}`, { caption: cap }), '说明已更新')) close(); }}><input autoFocus aria-label="图片说明" maxLength={200} value={cap} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setCap(e.target.value)} className="flex-1 h-9 px-3 rounded-lg bg-white/10 border border-white/30 outline-none focus:border-white" /><button type="submit" disabled={busy} className={cx(b, '!h-9')}>保存</button></form>;
-  return <span className="flex gap-2">{manage && !isCover && <button type="button" disabled={busy} className={b} onClick={async () => { if (await act(() => api('PATCH', `/projects/${projectId}`, { cover_file_id: f.id }), '已设为封面')) close(); }}>设为封面</button>}<button type="button" className={b} onClick={() => setCap(f.caption)}>{f.caption ? '改说明' : '写说明'}</button><button type="button" disabled={busy} className={b} onClick={async () => { if (await act(() => api('DELETE', `/files/${f.id}`), '已移到回收站，管理员可以找回')) close(); }}>移除</button></span>;
+  if (cap !== null) return <form className="flex gap-2 w-full max-w-[520px]" onSubmit={async (e) => { e.preventDefault(); if (await act(() => api('PATCH', `/files/${f.id}`, { caption: cap }), tr('说明已更新'))) close(); }}><input autoFocus aria-label={tr('图片说明')} maxLength={200} value={cap} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setCap(e.target.value)} className="flex-1 h-9 px-3 rounded-lg bg-white/10 border border-white/30 outline-none focus:border-white" /><button type="submit" disabled={busy} className={cx(b, '!h-9')}>{tr('保存')}</button></form>;
+  return <span className="flex gap-2">{manage && !isCover && <button type="button" disabled={busy} className={b} onClick={async () => { if (await act(() => api('PATCH', `/projects/${projectId}`, { cover_file_id: f.id }), tr('已设为封面'))) close(); }}>{tr('设为封面')}</button>}<button type="button" className={b} onClick={() => setCap(f.caption)}>{f.caption ? tr('改说明') : tr('写说明')}</button><button type="button" disabled={busy} className={b} onClick={async () => { if (await act(() => api('DELETE', `/files/${f.id}`), tr('已移到回收站，管理员可以找回'))) close(); }}>{tr('移除')}</button></span>;
 }

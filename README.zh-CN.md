@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/MCP-Claude%20Code%20%C2%B7%20Codex-8b5cf6" alt="支持 MCP">
 </p>
 
-<p align="center"><img src="docs/images/preview.webp" alt="演示：提需求、排期、报进度、探索" width="88%"></p>
+<p align="center"><img src="docs/images/preview.zh.webp" alt="演示：提需求、排期、报进度、探索" width="88%"></p>
 
 ## 它解决什么
 
@@ -30,12 +30,12 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/queue.png" alt="排期"><br><b>排期</b>：每人一列，正在做的、排队的、卡住的一目了然，拖动就能调整</td>
-    <td width="50%"><img src="docs/images/request.png" alt="需求"><br><b>需求</b>：提的人自己就能看到走到哪一步、预计哪天完成</td>
+    <td width="50%"><img src="docs/images/queue.zh.png" alt="排期"><br><b>排期</b>：每人一列，正在做的、排队的、卡住的一目了然，拖动就能调整</td>
+    <td width="50%"><img src="docs/images/request.zh.png" alt="需求"><br><b>需求</b>：提的人自己就能看到走到哪一步、预计哪天完成</td>
   </tr>
   <tr>
-    <td><img src="docs/images/home.png" alt="工作台"><br><b>工作台</b>：手上几件、各自的进度，轮到自己处理的事都在这里</td>
-    <td><img src="docs/images/explore.png" alt="探索"><br><b>探索</b>：正在试的新方向放在一处，成果和踩过的坑大家都看得到</td>
+    <td><img src="docs/images/home.zh.png" alt="工作台"><br><b>工作台</b>：手上几件、各自的进度，轮到自己处理的事都在这里</td>
+    <td><img src="docs/images/explore.zh.png" alt="探索"><br><b>探索</b>：正在试的新方向放在一处，成果和踩过的坑大家都看得到</td>
   </tr>
 </table>
 
@@ -58,18 +58,20 @@
 ```bash
 npm ci
 npm run build
-npm start
+npm start -- --lang zh
 ```
 
 打开 `http://localhost:8600`，按提示建管理员，安装码在 `data/setup-code.txt`。
 
+默认是英文，中文要加 `--lang zh`，或把环境变量 `PM_LANG` 设成 `zh`。
+
 想先看看，用示例数据启动演示，打开 `http://localhost:8601`。账号写在 `scripts/demo.ts` 开头。
 
 ```bash
-npm run demo
+npm run demo -- --lang zh
 ```
 
-用 Docker 部署：`npm run package` 会在 `release/` 里生成一个不含源码的发布包，在里面运行 `docker compose up -d --build`。放到公网时，前面要加带 HTTPS 的反向代理，并把 `PM_TRUST_PROXY` 设成 `1`。
+用 Docker 部署：`npm run package` 会在 `release/` 里生成一个不含源码的发布包，在里面把 `docker-compose.yml` 的 `PM_LANG` 改成 `zh`，再运行 `docker compose up -d --build`。放到公网时，前面要加带 HTTPS 的反向代理，并把 `PM_TRUST_PROXY` 设成 `1`。
 
 ## 接上你的 AI 编程工具
 
@@ -107,6 +109,7 @@ flowchart LR
 | `PM_PORT` / `PM_HOST` | 监听的端口和地址 | `8600` / `0.0.0.0` |
 | `PM_DATA_DIR` | 数据放在哪 | `./data` |
 | `PM_TRUST_PROXY` | 前面有反向代理时设成 `1` | `0` |
+| `PM_LANG` | 界面、通知和 AI 用的语言，`zh` 中文，`en` 英文 | `en` |
 | `PM_MANIFEST_CLEARSKY` / `PM_MANIFEST_NIMBUS` | “软件版本”读的两份清单，格式见 `tests/manifest.ts` | 空，不读 |
 
 ## 开发

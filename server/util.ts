@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n.ts';
 import { insert, run } from './db.ts';
 
 export class AppError extends Error {
@@ -10,7 +11,7 @@ export type Via = 'web' | 'ai';
 export interface Actor { id: number; name: string; perms: Set<string>; via: Via }
 export const can = (a: Actor, perm: string) => a.perms.has(perm);
 export function need(a: Actor, perm: string, what: string): void {
-  if (!a.perms.has(perm)) fail(403, `你的角色没有「${what}」权限，需要的话请找管理员开通。`);
+  if (!a.perms.has(perm)) fail(403, tr('你的角色没有「{0}」权限，需要的话请找管理员开通。', what));
 }
 
 export const now = () => new Date().toISOString();

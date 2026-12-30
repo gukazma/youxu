@@ -1,4 +1,5 @@
 /** 客户端安装包。把 Youxu-Setup-版本.exe（Windows）或 Youxu-版本.apk（安卓）放进 data/client 就算发布，下载页和自动更新都从这里取。 */
+import { tr } from '../shared/i18n.ts';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -23,11 +24,11 @@ function sha512(file: string, key: string): Promise<string> {
 }
 /** 自动更新程序认的说明文件。 */
 export async function feed(): Promise<string> {
-  const c = current() ?? fail(404, '还没有客户端安装包。'), h = await sha512(c.file, `${c.file}|${c.size}|${c.at}`);
+  const c = current() ?? fail(404, tr('还没有客户端安装包。')), h = await sha512(c.file, `${c.file}|${c.size}|${c.at}`);
   return `version: ${c.version}\nfiles:\n  - url: ${c.file}\n    sha512: ${h}\n    size: ${c.size}\npath: ${c.file}\nsha512: ${h}\nreleaseDate: '${c.at}'\n`;
 }
 export function send(reply: FastifyReply, name: string) {
-  if (!(NAME.test(name.replace(/\.blockmap$/, '')) || APK.test(name)) || !existsSync(path.join(DIR, name))) fail(404, '没有这个安装包。');
+  if (!(NAME.test(name.replace(/\.blockmap$/, '')) || APK.test(name)) || !existsSync(path.join(DIR, name))) fail(404, tr('没有这个安装包。'));
   reply.header('cache-control', 'private, max-age=3600').header('content-disposition', `attachment; filename="${name}"`);
   const type = name.endsWith('.apk') ? 'application/vnd.android.package-archive' : 'application/octet-stream';
   return typeof reply.sendFile === 'function' ? reply.type(type).sendFile(name, DIR) : reply.type(type).header('content-length', statSync(path.join(DIR, name)).size).send(createReadStream(path.join(DIR, name)));

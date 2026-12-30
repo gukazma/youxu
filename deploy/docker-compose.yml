@@ -12,3 +12,4 @@ services:
     environment:
       # 前面有带 HTTPS 的反向代理时改成 "1"
       PM_TRUST_PROXY: "0"
+      PM_LANG: "en" # zh for Chinese

@@ -16,7 +16,7 @@
     "smoke": "node --disable-warning=ExperimentalWarning scripts/smoke.ts",
     "desktop": "node desktop/build.mjs",
     "check": "tsc -p tsconfig.json",
-    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=4 \"tests/*.test.ts\"",
+    "test": "node --env-file=tests/zh.env --disable-warning=ExperimentalWarning --test --test-concurrency=4 \"tests/*.test.ts\"",
     "demo": "node --disable-warning=ExperimentalWarning scripts/demo.ts",
     "reset-password": "node --disable-warning=ExperimentalWarning scripts/reset-password.ts"
   },

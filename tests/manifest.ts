@@ -3,7 +3,7 @@ export interface V { ts: string; build?: string; channel: 'release' | 'beta' | '
 export const change = (type: string, zh: string, en?: string) => ({ type, zh, en, test: '内部测试要点', testEn: 'Internal test note' });
 const versions = (dir: string, list: V[]) => list.map((v) => ({ version: v.ts, channel: v.channel, url: `${dir}/${v.build ?? v.ts}/App_${v.build ?? v.ts}.7z`, sha256: 'x', semver: v.semver, notes: v.notes, codename: v.zh, codenameEn: v.en, changes: v.changes, repos: [{ name: 'core', url: 'http://192.0.2.1/commit/abc' }] }));
 
-const MASTER = [change('fix', '修复：导入图纸时闪退。', 'Fixed: crash when importing point clouds.'), change('feature', '支持直接导入 HEIC 照片。', 'HEIC photos can be imported directly.')];
+const MASTER = [change('fix', '修复：导入图纸时闪退。', 'Fixed: crash when importing drawings.'), change('feature', '支持直接导入 HEIC 照片。', 'HEIC photos can be imported directly.')];
 export const sprout = (n: number, ts: string, semver: string, changes: object[] = MASTER): V => ({ ts, channel: 'test', semver, zh: `初芽 ${n}`, en: `Sprout ${n}`, changes });
 export const beta = (n: number, ts: string, build: string, semver: string, changes: object[] = MASTER): V => ({ ts, build, channel: 'beta', semver, zh: `青禾 ${n}`, en: `Harvest R${n}`, changes });
 

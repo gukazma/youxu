@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/MCP-Claude%20Code%20%C2%B7%20Codex-8b5cf6" alt="MCP: Claude Code and Codex">
 </p>
 
-Youxu (有序, “in order”) is a self-hosted system for requests, scheduling, projects and team knowledge. It runs as a single Node process, and AI coding tools connect to it through MCP. The interface is in Chinese.
+Youxu (有序, “in order”) is a self-hosted system for requests, scheduling, projects and team knowledge. It runs as a single Node process, and AI coding tools connect to it through MCP. The interface, messages and AI prompts come in English and Chinese.
 
 <p align="center"><img src="docs/images/preview.webp" alt="Requests, scheduling, progress and shared experiments in Youxu" width="88%"></p>
 
@@ -75,7 +75,7 @@ For Docker, `npm run package` builds a release folder without source code under 
 
 ## Connect your AI coding tool
 
-Create a token on the “接入 AI 工具” (Connect AI tools) page, then run one command:
+Create a token on the **Connect AI tools** page, then run one command:
 
 ```bash
 claude mcp add --transport http youxu http://localhost:8600/mcp --header "Authorization: Bearer YOUR_TOKEN"
@@ -109,6 +109,7 @@ One process and one `data` folder are the whole system; copy the folder to move 
 | `PM_PORT` / `PM_HOST` | Port and address to listen on | `8600` / `0.0.0.0` |
 | `PM_DATA_DIR` | Where data is stored | `./data` |
 | `PM_TRUST_PROXY` | Set to `1` behind a reverse proxy | `0` |
+| `PM_LANG` | Language of the interface, messages and AI prompts: `en` or `zh` | `en` |
 | `PM_MANIFEST_CLEARSKY` / `PM_MANIFEST_NIMBUS` | The two release lists read by the software releases page; see `tests/manifest.ts` for the format | empty, not read |
 
 ## Development
@@ -119,7 +120,7 @@ npm test                             # API and rule tests
 npm run package && npm run smoke     # build the release, then run it
 ```
 
-`server/` is the back end, `web/src/` the web app and `shared/` the code they share. `desktop/`, `mobile/` and `miniprogram/` are the clients; replace `pm.example.com` in them with your own domain. The [design notes](docs/design.zh-CN.md) (in Chinese) explain why things work the way they do, and the [changelog](CHANGELOG.md) lists what changed.
+`server/` is the back end, `web/src/` the web app and `shared/` the code they share. `desktop/`, `mobile/` and `miniprogram/` are the clients; replace `pm.example.com` in them with your own domain. Source text is Chinese and doubles as the translation key; the English is in `shared/en/`, `scripts/en.ts` and `desktop/en.ts`, and a test fails when a text has no translation. The [design notes](docs/design.zh-CN.md) (in Chinese) explain why things work the way they do, and the [changelog](CHANGELOG.md) lists what changed.
 
 All companies, people, products and version numbers in the demo are fictional.
 

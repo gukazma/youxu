@@ -1,4 +1,5 @@
 /** 局域网窗口的界面。所有文字都用 textContent 写进去，别人发来的内容不会被当成网页执行。 */
+import { tr } from './i18n.ts';
 import type { Item } from './lanwin.ts';
 interface Peer { id: string; name: string; user_id: number; pc: string; online: boolean }
 interface State { me: { name: string } | null; error: string; dir: string; peers: Peer[]; log: Item[] }
@@ -23,29 +24,29 @@ function paint(): void {
   if (cur && document.hasFocus()) { seen[cur] = Date.now(); localStorage.setItem('seen', JSON.stringify(seen)); }
   fill($('peers'), s.peers.map((p) => { const n = s!.log.filter((i) => i.peer === p.id && !i.mine && i.at > (seen[p.id] ?? 0)).length; return keep(`p${p.id}`, [p.name, p.pc, p.online, p.id === cur, n], () => {
     const b = el('button', `peer${p.id === cur ? ' on' : ''}${p.online ? '' : ' off'}`) as HTMLButtonElement, t = el('span', 'who');
-    t.append(el('b', '', p.name), el('small', '', p.online ? p.pc || '在线' : '不在局域网里')); b.append(el('span', 'dot'), t); if (n && p.id !== cur) b.append(el('span', 'badge', String(n))); b.onclick = () => { cur = p.id; draw(); $<HTMLTextAreaElement>('text').focus(); }; return b;
+    t.append(el('b', '', p.name), el('small', '', p.online ? p.pc || tr('在线') : tr('不在局域网里'))); b.append(el('span', 'dot'), t); if (n && p.id !== cur) b.append(el('span', 'badge', String(n))); b.onclick = () => { cur = p.id; draw(); $<HTMLTextAreaElement>('text').focus(); }; return b;
   }); }));
-  $('empty').hidden = s.peers.length > 0; $('empty').textContent = !s.me ? '先在有序主窗口里登录。' : s.error || '还没发现同事。对方也要装有序客户端并登录，和你在同一个网络里。Windows 弹出防火墙提示时，要点“允许访问”。';
+  $('empty').hidden = s.peers.length > 0; $('empty').textContent = !s.me ? tr('先在有序主窗口里登录。') : s.error || tr('还没发现同事。对方也要装有序客户端并登录，和你在同一个网络里。Windows 弹出防火墙提示时，要点“允许访问”。');
   const p = s.peers.find((x) => x.id === cur); $('room').hidden = !p; if (!p) { $('log').replaceChildren(); text.value = ''; return; }
-  $('name').textContent = p.name; $('state').textContent = p.online ? '在同一个局域网里，直接传，不走外网' : '现在不在，等他上线才能发'; $('dir').title = s.dir;
+  $('name').textContent = p.name; $('state').textContent = p.online ? tr('在同一个局域网里，直接传，不走外网') : tr('现在不在，等他上线才能发'); $('dir').title = s.dir;
   for (const id of ['text', 'file', 'folder', 'post']) ($(id) as HTMLButtonElement).disabled = !p.online;
   const box = $('log'), stick = box.scrollHeight - box.scrollTop - box.clientHeight < 60 || box.dataset.peer !== cur; box.dataset.peer = cur;
   fill(box, s.log.filter((i) => i.peer === cur).map((i) => { const node = keep(`i${i.id}`, [i.mine, i.at, i.text, i.file && [i.file.title, i.file.count, i.file.total, i.file.state, i.file.note, i.file.saved.length]], () => {
     const r = el('div', `item${i.mine ? ' mine' : ''}`), b = el('div', 'bubble');
     if (i.text !== undefined) b.append(el('span', 'words', i.text));
     if (i.file) {
-      const f = i.file; b.classList.add('card'); b.append(el('b', '', f.title), el('small', '', `${f.count > 1 ? `${f.count} 个文件，` : ''}${size(f.total)}`));
+      const f = i.file; b.classList.add('card'); b.append(el('b', '', f.title), el('small', '', `${f.count > 1 ? tr('{0} 个文件，', f.count) : ''}${size(f.total)}`));
       if (f.state === 'going') { const bar = el('div', 'bar'); bar.append(el('div')); b.append(bar, el('small', 'rate')); }
       const act = el('div', 'acts');
-      if (f.state === 'ask' && !i.mine) act.append(button('接收', () => go(lan.ask('answer', i.id, true)), true), button('不要', () => go(lan.ask('answer', i.id, false)))); else if (f.state === 'ask') b.append(el('small', '', '等对方点接收'));
-      if (f.state === 'going' || (f.state === 'ask' && i.mine)) act.append(button('取消', () => go(lan.ask('cancel', i.id))));
-      if (f.state === 'ok') { b.append(el('small', 'good', i.mine ? '传好了' : '收好了')); if (f.saved.length) act.append(button('在文件夹里看', () => go(lan.ask('reveal', i.id)))); }
-      if (f.state === 'bad') b.append(el('small', 'bad', f.note || '没传完')); if (act.childNodes.length) b.append(act);
+      if (f.state === 'ask' && !i.mine) act.append(button(tr('接收'), () => go(lan.ask('answer', i.id, true)), true), button(tr('不要'), () => go(lan.ask('answer', i.id, false)))); else if (f.state === 'ask') b.append(el('small', '', tr('等对方点接收')));
+      if (f.state === 'going' || (f.state === 'ask' && i.mine)) act.append(button(tr('取消'), () => go(lan.ask('cancel', i.id))));
+      if (f.state === 'ok') { b.append(el('small', 'good', i.mine ? tr('传好了') : tr('收好了'))); if (f.saved.length) act.append(button(tr('在文件夹里看'), () => go(lan.ask('reveal', i.id)))); }
+      if (f.state === 'bad') b.append(el('small', 'bad', f.note || tr('没传完'))); if (act.childNodes.length) b.append(act);
     }
     r.append(b, el('time', '', new Date(i.at).toLocaleString('zh-CN', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))); return r;
   });
     // 进度条单独改，不重做整条。
-    if (i.file?.state === 'going') { const f = i.file, now = Date.now(), o = speed[i.id]; if (!o || now - o.at > 800) speed[i.id] = { at: now, done: f.done, v: o ? ((f.done - o.done) / (now - o.at)) * 1000 : 0 }; node.querySelector<HTMLElement>('.bar div')!.style.width = `${f.total ? (f.done / f.total) * 100 : 100}%`; node.querySelector('.rate')!.textContent = `${size(f.done)}${speed[i.id].v > 0 ? `，每秒 ${size(speed[i.id].v)}` : ''}`; }
+    if (i.file?.state === 'going') { const f = i.file, now = Date.now(), o = speed[i.id]; if (!o || now - o.at > 800) speed[i.id] = { at: now, done: f.done, v: o ? ((f.done - o.done) / (now - o.at)) * 1000 : 0 }; node.querySelector<HTMLElement>('.bar div')!.style.width = `${f.total ? (f.done / f.total) * 100 : 100}%`; node.querySelector('.rate')!.textContent = `${size(f.done)}${speed[i.id].v > 0 ? tr('，每秒 {0}', size(speed[i.id].v)) : ''}`; }
     return node;
   }));
   if (stick) box.scrollTop = box.scrollHeight;
@@ -54,6 +55,6 @@ const text = $<HTMLTextAreaElement>('text'), post = async () => { const v = text
 $('form').onsubmit = (e) => { e.preventDefault(); void post(); }; text.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); void post(); } };
 $('file').onclick = () => go(lan.ask('choose', cur, false)); $('folder').onclick = () => go(lan.ask('choose', cur, true)); $('dir').onclick = () => go(lan.ask('dir')); $('clear').onclick = () => go(lan.ask('clear', cur));
 document.ondragover = (e) => { e.preventDefault(); document.body.classList.add('over'); }; document.ondragleave = (e) => { if (!e.relatedTarget) document.body.classList.remove('over'); };
-document.ondrop = (e) => { e.preventDefault(); document.body.classList.remove('over'); const f = [...(e.dataTransfer?.files ?? [])]; if (!f.length) return; if (!s?.peers.find((p) => p.id === cur)?.online) return say('先选一个在线的同事。'); void go(lan.dropped(cur, f)); };
+document.ondrop = (e) => { e.preventDefault(); document.body.classList.remove('over'); const f = [...(e.dataTransfer?.files ?? [])]; if (!f.length) return; if (!s?.peers.find((p) => p.id === cur)?.online) return say(tr('先选一个在线的同事。')); void go(lan.dropped(cur, f)); };
 addEventListener('focus', draw); lan.on('state', (v) => { s = v; draw(); }); lan.on('pick', (id) => { cur = id; draw(); });
 void lan.ask('state').then((v) => { s = v; draw(); });

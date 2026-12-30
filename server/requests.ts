@@ -1,4 +1,5 @@
 /** 需求入口：客户、销售、领导的要求都从这里进，评审后才变成任务。 */
+import { tr } from '../shared/i18n.ts';
 import { all, get, insert, run, tx, update } from './db.ts';
 import { indexEntity } from './search.ts';
 import { can, fail, logEvent, need, notify, now, parseList, plain, type Actor } from './util.ts';
@@ -51,25 +52,25 @@ export interface RequestInput {
   urgency?: string; urgency_reason?: string; expected_date?: string | null; acceptance?: string[]; questions?: string[];
 }
 export function createRequest(a: Actor, i: RequestInput): number {
-  need(a, 'request.create', '提需求');
-  if (!i.title.trim()) fail(400, '给需求起个标题。');
-  if (i.urgency === 'urgent' && !i.urgency_reason?.trim()) fail(400, '标了紧急，请写明为什么急、最晚哪天要。');
+  need(a, 'request.create', tr('提需求'));
+  if (!i.title.trim()) fail(400, tr('给需求起个标题。'));
+  if (i.urgency === 'urgent' && !i.urgency_reason?.trim()) fail(400, tr('标了紧急，请写明为什么急、最晚哪天要。'));
   return tx(() => {
     const id = insert('requests', {
       title: i.title.trim(), raw: i.raw ?? '', detail: i.detail ?? '', kind: i.kind ?? 'feature', source: i.source ?? 'customer', customer_id: customerId(i.customer),
       project_id: i.project_id, submitter_id: a.id, urgency: i.urgency ?? 'normal', urgency_reason: i.urgency_reason ?? '', expected_date: i.expected_date || null,
       acceptance: JSON.stringify((i.acceptance ?? []).filter((s) => s.trim())), questions: JSON.stringify((i.questions ?? []).filter((s) => s.trim())), created_at: now(), updated_at: now(),
     });
-    logEvent(a, 'request', id, 'create', `提了需求 ${i.title.trim()}`);
-    notify(usersWith('request.triage'), `${i.urgency === 'urgent' ? '紧急需求' : '新需求'}等评审：${i.title.trim()}`, `/request/${id}`, a.id);
+    logEvent(a, 'request', id, 'create', tr('提了需求 {0}', i.title.trim()));
+    notify(usersWith('request.triage'), tr('{0}等评审：{1}', i.urgency === 'urgent' ? tr('紧急需求') : tr('新需求'), i.title.trim()), `/request/${id}`, a.id);
     indexEntity('request', id);
     return id;
   });
 }
 export function patchRequest(a: Actor, id: number, i: Partial<RequestInput>): void {
-  const r = get('SELECT * FROM requests WHERE id=?', id) ?? fail(404, `没有需求 R-${id}。`);
+  const r = get('SELECT * FROM requests WHERE id=?', id) ?? fail(404, tr('没有需求 R-{0}。', id));
   const own = r.submitter_id === a.id && ['new', 'clarify'].includes(r.status);
-  if (!own && !can(a, 'request.triage')) fail(403, r.submitter_id === a.id ? '需求已经排期，内容要改请在下面留言。' : '只有提出人或评审的人能改。');
+  if (!own && !can(a, 'request.triage')) fail(403, r.submitter_id === a.id ? tr('需求已经排期，内容要改请在下面留言。') : tr('只有提出人或评审的人能改。'));
   const row: Record<string, any> = { updated_at: now() };
   for (const k of ['title', 'raw', 'detail', 'kind', 'source', 'urgency', 'urgency_reason'] as const) if (i[k] !== undefined) row[k] = i[k];
   if (i.acceptance) row.acceptance = JSON.stringify(i.acceptance.filter((s) => s.trim()));
@@ -79,36 +80,36 @@ export function patchRequest(a: Actor, id: number, i: Partial<RequestInput>): vo
     if (i.customer !== undefined) run('UPDATE requests SET customer_id=? WHERE id=?', customerId(i.customer), id);
     if (i.project_id !== undefined) run('UPDATE requests SET project_id=? WHERE id=?', i.project_id, id);
     if (i.expected_date !== undefined) run('UPDATE requests SET expected_date=? WHERE id=?', i.expected_date || null, id);
-    logEvent(a, 'request', id, 'update', '修改了需求内容');
+    logEvent(a, 'request', id, 'update', tr('修改了需求内容'));
     indexEntity('request', id);
   });
 }
 
 export interface Decision { action: 'plan' | 'clarify' | 'later' | 'reject'; note?: string; priority?: number; project_id?: number | null; due_date?: string | null; questions?: string[]; tasks?: TaskInput[] }
 export function decideRequest(a: Actor, id: number, d: Decision): void {
-  need(a, 'request.triage', '评审需求');
-  const r = get('SELECT * FROM requests WHERE id=?', id) ?? fail(404, `没有需求 R-${id}。`);
-  if (['done', 'accept'].includes(r.status)) fail(409, '这个需求已经做完了。');
-  if (d.action !== 'plan' && ['planned', 'doing'].includes(r.status) && get(`SELECT 1 FROM tasks WHERE request_id=? AND status IN ('doing','review','ready','done')`, id)) fail(409, '已经有任务开工了，先处理完任务再改决定。');
+  need(a, 'request.triage', tr('评审需求'));
+  const r = get('SELECT * FROM requests WHERE id=?', id) ?? fail(404, tr('没有需求 R-{0}。', id));
+  if (['done', 'accept'].includes(r.status)) fail(409, tr('这个需求已经做完了。'));
+  if (d.action !== 'plan' && ['planned', 'doing'].includes(r.status) && get(`SELECT 1 FROM tasks WHERE request_id=? AND status IN ('doing','review','ready','done')`, id)) fail(409, tr('已经有任务开工了，先处理完任务再改决定。'));
   const note = d.note?.trim() ?? '';
   const base = { decided_by: a.id, decided_at: now(), updated_at: now(), decision_note: note };
   tx(() => {
     if (d.action === 'plan') {
-      if (!d.tasks?.length) fail(400, '至少拆出一件任务，才算排期。');
+      if (!d.tasks?.length) fail(400, tr('至少拆出一件任务，才算排期。'));
       const project_id = d.project_id === undefined ? r.project_id : d.project_id;
       update('requests', id, { ...base, status: ['doing'].includes(r.status) ? 'doing' : 'planned', priority: d.priority ?? 2 });
       run('UPDATE requests SET project_id=? WHERE id=?', project_id, id);
       for (const t of d.tasks) createTask(a, { ...t, project_id, request_id: id, priority: d.priority ?? 2, due_date: t.due_date ?? d.due_date ?? null });
-      logEvent(a, 'request', id, 'plan', `评审通过，拆成 ${d.tasks.length} 件任务`);
-      notify([r.submitter_id], `需求已排期：${r.title}`, `/request/${id}`, a.id);
+      logEvent(a, 'request', id, 'plan', tr('评审通过，拆成 {0} 件任务', d.tasks.length));
+      notify([r.submitter_id], tr('需求已排期：{0}', r.title), `/request/${id}`, a.id);
     } else {
-      if (!note && !(d.action === 'clarify' && d.questions?.length)) fail(400, d.action === 'clarify' ? '写一下还缺什么信息。' : '写一句原因，提需求的人会看到。');
+      if (!note && !(d.action === 'clarify' && d.questions?.length)) fail(400, d.action === 'clarify' ? tr('写一下还缺什么信息。') : tr('写一句原因，提需求的人会看到。'));
       const status = { clarify: 'clarify', later: 'later', reject: 'rejected' }[d.action];
       update('requests', id, { ...base, status, questions: d.questions ? JSON.stringify(d.questions.filter((s) => s.trim())) : undefined, closed_at: d.action === 'reject' ? now() : undefined });
       run(`UPDATE tasks SET status='cancelled', done_at=?, updated_at=? WHERE request_id=? AND status IN ('queued','paused')`, now(), now(), id);
-      const word = { clarify: '需要补充信息', later: '暂缓', reject: '不做' }[d.action];
-      logEvent(a, 'request', id, d.action, `${word}${note ? `：${note}` : ''}`);
-      notify([r.submitter_id], `${word}：${r.title}`, `/request/${id}`, a.id);
+      const word = { clarify: tr('需要补充信息'), later: tr('暂缓'), reject: tr('不做') }[d.action];
+      logEvent(a, 'request', id, d.action, `${word}${note ? tr('：{0}', note) : ''}`);
+      notify([r.submitter_id], tr('{0}：{1}', word, r.title), `/request/${id}`, a.id);
     }
     indexEntity('request', id);
   });
@@ -116,32 +117,32 @@ export function decideRequest(a: Actor, id: number, d: Decision): void {
 /** 提出人补充信息，需求回到待评审。 */
 export function replyRequest(a: Actor, id: number, answer: string): void {
   mustSee(a, 'request', id); const r = get('SELECT * FROM requests WHERE id=?', id)!;
-  if (r.submitter_id !== a.id && !can(a, 'request.triage')) fail(403, '由提出人来补充。');
-  if (!['clarify', 'later', 'rejected'].includes(r.status)) fail(409, '这个需求现在不需要补充。');
-  if (!answer.trim()) fail(400, '写一下补充的内容。');
+  if (r.submitter_id !== a.id && !can(a, 'request.triage')) fail(403, tr('由提出人来补充。'));
+  if (!['clarify', 'later', 'rejected'].includes(r.status)) fail(409, tr('这个需求现在不需要补充。'));
+  if (!answer.trim()) fail(400, tr('写一下补充的内容。'));
   tx(() => {
-    run(`UPDATE requests SET status='new', detail=?, closed_at=NULL, updated_at=? WHERE id=?`, `${r.detail}\n\n**补充（${a.name}）**\n\n${answer.trim()}`.trim(), now(), id);
-    logEvent(a, 'request', id, 'reply', '补充了信息，重新等评审');
-    notify([r.decided_by, ...usersWith('request.triage')], `需求补充好了：${r.title}`, `/request/${id}`, a.id);
+    run(`UPDATE requests SET status='new', detail=?, closed_at=NULL, updated_at=? WHERE id=?`, tr('{0}\n\n**补充（{1}）**\n\n{2}', r.detail, a.name, answer.trim()).trim(), now(), id);
+    logEvent(a, 'request', id, 'reply', tr('补充了信息，重新等评审'));
+    notify([r.decided_by, ...usersWith('request.triage')], tr('需求补充好了：{0}', r.title), `/request/${id}`, a.id);
     indexEntity('request', id);
   });
 }
 export function confirmRequest(a: Actor, id: number, ok: boolean, note: string): void {
-  const r = get('SELECT * FROM requests WHERE id=?', id) ?? fail(404, `没有需求 R-${id}。`);
-  if (r.submitter_id !== a.id && !can(a, 'request.triage')) fail(403, '由提出人来验收。');
-  if (r.status !== 'accept') fail(409, '这个需求还没到验收这一步。');
-  if (!ok && !note.trim()) fail(400, '写明哪里不符合要求。');
+  const r = get('SELECT * FROM requests WHERE id=?', id) ?? fail(404, tr('没有需求 R-{0}。', id));
+  if (r.submitter_id !== a.id && !can(a, 'request.triage')) fail(403, tr('由提出人来验收。'));
+  if (r.status !== 'accept') fail(409, tr('这个需求还没到验收这一步。'));
+  if (!ok && !note.trim()) fail(400, tr('写明哪里不符合要求。'));
   tx(() => {
     if (ok) {
       update('requests', id, { status: 'done', closed_at: now(), updated_at: now() });
-      logEvent(a, 'request', id, 'done', `验收通过${note.trim() ? `：${note.trim()}` : ''}`);
+      logEvent(a, 'request', id, 'done', tr('验收通过{0}', note.trim() ? tr('：{0}', note.trim()) : ''));
     } else {
-      update('requests', id, { status: 'new', updated_at: now(), detail: `${r.detail}\n\n**验收没通过（${a.name}）**\n\n${note.trim()}`.trim() });
-      logEvent(a, 'request', id, 'reopen', `验收没通过：${note.trim()}`);
-      notify(usersWith('request.triage'), `验收没通过，要重新安排：${r.title}`, `/request/${id}`, a.id);
+      update('requests', id, { status: 'new', updated_at: now(), detail: tr('{0}\n\n**验收没通过（{1}）**\n\n{2}', r.detail, a.name, note.trim()).trim() });
+      logEvent(a, 'request', id, 'reopen', tr('验收没通过：{0}', note.trim()));
+      notify(usersWith('request.triage'), tr('验收没通过，要重新安排：{0}', r.title), `/request/${id}`, a.id);
     }
     const workers = all<{ assignee_id: number }>('SELECT DISTINCT assignee_id FROM tasks WHERE request_id=?', id).map((x) => x.assignee_id);
-    notify(workers, `${ok ? '需求验收通过' : '验收没通过'}：${r.title}`, `/request/${id}`, a.id);
+    notify(workers, tr('{0}：{1}', ok ? tr('需求验收通过') : tr('验收没通过'), r.title), `/request/${id}`, a.id);
     indexEntity('request', id);
   });
 }

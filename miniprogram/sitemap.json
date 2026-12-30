@@ -1,0 +1,4 @@
+{
+  "desc": "公司内部使用，不让微信搜一搜收录",
+  "rules": [{ "action": "disallow", "page": "*" }]
+}

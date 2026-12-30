@@ -1,0 +1,14 @@
+# 换一台机器也能用：解压发布包，在里面运行  docker compose up -d --build
+# 数据放在旁边的 data 文件夹（Linux 上先执行 mkdir -p data && sudo chown 1000:1000 data）。
+services:
+  youxu:
+    build: .
+    image: youxu:latest
+    container_name: youxu
+    restart: unless-stopped
+    init: true
+    ports: ["8600:8600"]
+    volumes: ["./data:/data"]
+    environment:
+      # 前面有带 HTTPS 的反向代理时改成 "1"
+      PM_TRUST_PROXY: "0"

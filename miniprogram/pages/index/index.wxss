@@ -1,0 +1,4 @@
+.off { display: flex; flex-direction: column; align-items: center; padding-top: 34vh; color: #14161b; }
+.t { font-size: 40rpx; font-weight: 600; }
+.s { margin: 16rpx 0 48rpx; font-size: 28rpx; color: #545863; }
+.b { width: 280rpx; border-radius: 20rpx; background: #16181e; color: #fff; font-size: 30rpx; }

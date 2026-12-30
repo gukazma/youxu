@@ -1,0 +1,8 @@
+{
+  "description": "有序：小程序外壳，里面就是 pm.example.com 的手机页面",
+  "appid": "touristappid",
+  "projectname": "youxu-miniprogram",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "./",
+  "setting": { "urlCheck": true, "es6": true, "minified": true }
+}

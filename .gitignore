@@ -1,0 +1,13 @@
+node_modules
+mobile/android/.gradle/
+mobile/android/**/build/
+*.jks
+key.properties
+desktop/out
+desktop/release/
+dist/
+data/
+data-demo/
+.shots/
+*.log
+release/

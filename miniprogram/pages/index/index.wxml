@@ -1,0 +1,6 @@
+<web-view wx:if="{{src && !failed}}" src="{{src}}" binderror="onError" />
+<view wx:if="{{failed}}" class="off">
+  <text class="t">打不开</text>
+  <text class="s">检查一下网络，再试一次。</text>
+  <button class="b" bindtap="retry">重试</button>
+</view>

@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+
+// 签名文件不进仓库，路径和口令从这个文件读。丢了就没法给已安装的人升级，一定要备份。
+def keyFile = new File(System.getenv('YOUXU_KEY') ?: "${System.getProperty('user.home')}/.youxu-android/key.properties")
+def key = new Properties()
+if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
+
+android {
+    namespace 'app.youxu.client'
+    compileSdk 34
+    buildToolsVersion '34.0.0'
+    defaultConfig {
+        applicationId 'app.youxu.client'
+        minSdk 26
+        targetSdk 34
+        // 每次发版两个都要加。测试自动更新时用 -Pvc、-Pvn 打出一新一旧两个包。
+        versionCode((project.findProperty('vc') ?: '2') as int)
+        versionName(project.findProperty('vn') ?: '1.1.0')
+        // 测试时可以指到别的地址；正式包固定是线上地址。
+        buildConfigField 'String', 'SITE', "\"${project.findProperty('site') ?: 'https://pm.example.com'}\""
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs { if (keyFile.exists()) release { storeFile new File(keyFile.parentFile, key['file']); storePassword key['password']; keyAlias key['alias']; keyPassword key['password'] } }
+    buildTypes {
+        release { minifyEnabled true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'); if (keyFile.exists()) signingConfig signingConfigs.release }
+        debug { applicationIdSuffix '.debug' }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

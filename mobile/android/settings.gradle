@@ -1,0 +1,4 @@
+pluginManagement { repositories { maven { url 'https://maven.aliyun.com/repository/public' }; google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+rootProject.name = 'youxu'
+include ':app'

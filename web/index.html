@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>有序</title>
+    <link rel="manifest" href="/app.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="有序" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%235f95ff'/%3E%3Cstop offset='1' stop-color='%231f46d8'/%3E%3C/linearGradient%3E%3Crect width='32' height='32' rx='9.5' fill='url(%23g)'/%3E%3Crect x='7.5' y='8' width='17' height='4.6' rx='2.3' fill='%23fff'/%3E%3Crect x='7.5' y='15.2' width='12' height='3.4' rx='1.7' fill='%23fff' opacity='.72'/%3E%3Crect x='7.5' y='21.2' width='7.5' height='3.4' rx='1.7' fill='%23fff' opacity='.45'/%3E%3C/svg%3E" />
+    <script>
+      const t = localStorage.getItem('theme');
+      document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
